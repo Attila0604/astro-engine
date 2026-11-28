@@ -6,18 +6,21 @@ jahres_text.py -- Text des Jahreshoroskops (zwei Claude-Aufrufe).
    die Daten (Datum, Zeichen, Planet), die Logik und die Sprache -- und gibt dasselbe JSON verbessert zurueck.
 Danach letzte Sicherung: keine deutschen Zeichen-/Planetennamen in en/hu/it.
 
-Railway: JAHR_MODEL (Standard claude-opus-5-5), JAHR_EFFORT (Standard high).
+Railway: JAHR_MODEL (Standard claude-opus-5-5), JAHR_EFFORT / JAHR_EFFORT_REDAKTION (Standard medium).
+Die Endredaktion liefert nur eine Korrekturliste (alt -> neu) statt alles neu -- das spart Minuten.
 """
 from __future__ import annotations
 
 import json
 import os
+import time
 
 import namen
 from agents import _get_client, norm_lang, with_lang
 
 MODEL = os.environ.get("JAHR_MODEL", "claude-opus-5-5")
-EFFORT = os.environ.get("JAHR_EFFORT", "high")
+EFFORT = os.environ.get("JAHR_EFFORT", "medium")
+EFFORT_REDAKTION = os.environ.get("JAHR_EFFORT_REDAKTION", "medium")
 SPRACHE = {"de": "German", "en": "English", "hu": "Hungarian", "it": "Italian"}
 
 _EINTRAG = {"type": "object", "properties": {"titel": {"type": "string"}, "text": {"type": "string"}},
@@ -95,13 +98,43 @@ Go through EVERY field and fix:
    grammar, spelling and accents, no calques, no kitsch, no stiff or bookish phrases, no repetition of the same word
    in neighbouring sentences. Replace jargon (square, trine, opposition, conjunction, transit, house numbers) with
    everyday words.
-Keep the structure, the meaning, the length and the warm, encouraging tone. A field that is already perfect stays
-exactly as it is. Return the complete JSON."""
+Keep the meaning, the length and the warm, encouraging tone. Answer ONLY with a list of corrections: "alt" = the exact
+passage copied character for character from the JSON text (a few words up to a whole sentence), "neu" = the corrected
+passage. At most 40 corrections; an empty list if everything is right."""
 
 
-async def _json(system: str, nutzer: str, max_tokens: int = 32000) -> dict:
+KORREKTUR_SCHEMA = {"type": "object", "properties": {"korrekturen": {"type": "array", "items": {
+    "type": "object", "properties": {"alt": {"type": "string"}, "neu": {"type": "string"}},
+    "required": ["alt", "neu"], "additionalProperties": False}}}, "required": ["korrekturen"], "additionalProperties": False}
+
+
+def korrigieren(wert, korrekturen: list) -> tuple:
+    """Wendet alt->neu auf alle Texte im JSON an. Gibt (neuer Wert, Anzahl) zurueck."""
+    n = 0
+
+    def ersetze(x):
+        nonlocal n
+        if isinstance(x, str):
+            for k in korrekturen:
+                alt, neu = (k or {}).get("alt"), (k or {}).get("neu")
+                if isinstance(alt, str) and isinstance(neu, str) and len(alt.strip()) >= 3 and alt != neu and alt in x:
+                    x = x.replace(alt, neu)
+                    n += 1
+            return x
+        if isinstance(x, list):
+            return [ersetze(y) for y in x]
+        if isinstance(x, dict):
+            return {k: ersetze(v) for k, v in x.items()}
+        return x
+
+    return ersetze(wert), n
+
+
+async def _json(system: str, nutzer: str, max_tokens: int = 32000, schema: dict | None = None,
+                effort: str | None = None) -> dict:
     kw = {"extra_body": {"thinking": {"type": "adaptive"},
-                         "output_config": {"effort": EFFORT, "format": {"type": "json_schema", "schema": SCHEMA}}}}
+                         "output_config": {"effort": effort or EFFORT,
+                                           "format": {"type": "json_schema", "schema": schema or SCHEMA}}}}
     async with _get_client().messages.stream(model=MODEL, max_tokens=max_tokens, system=system,
                                              messages=[{"role": "user", "content": nutzer}], **kw) as stream:
         antwort = await stream.get_final_message()
@@ -144,7 +177,9 @@ async def schreibe(fakten_text: str, lang: str, fortschritt=None) -> dict:
             fortschritt(p)
 
     phase("schreiben")
+    t0 = time.time()
     entwurf = await _json(with_lang(_system_schreiben(lang), lang), fakten_text)
+    print(f"[Jahr] Schreiben {lang}: {time.time() - t0:.0f} s", flush=True)
     fehler = pruefe(entwurf)
     if fehler:                                   # ein zweiter Versuch mit Hinweis
         entwurf = await _json(with_lang(_system_schreiben(lang), lang),
@@ -152,11 +187,14 @@ async def schreibe(fakten_text: str, lang: str, fortschritt=None) -> dict:
         if pruefe(entwurf):
             raise RuntimeError("Jahreshoroskop unvollstaendig: " + "; ".join(pruefe(entwurf)))
     phase("pruefen")
+    fertig = entwurf
     try:
-        fertig = await _json(with_lang(_system_redaktion(lang), lang),
-                             f"SKY DATA:\n{fakten_text}\n\nTEXT (JSON):\n{json.dumps(entwurf, ensure_ascii=False)}")
-        if pruefe(fertig):
-            fertig = entwurf
-    except Exception:  # noqa: BLE001 -- dann bleibt der (schon gute) Entwurf
-        fertig = entwurf
+        t0 = time.time()
+        k = await _json(with_lang(_system_redaktion(lang), lang),
+                        f"SKY DATA:\n{fakten_text}\n\nTEXT (JSON):\n{json.dumps(entwurf, ensure_ascii=False)}",
+                        max_tokens=12000, schema=KORREKTUR_SCHEMA, effort=EFFORT_REDAKTION)
+        fertig, n = korrigieren(entwurf, k.get("korrekturen") or [])
+        print(f"[Jahr] Redaktion {lang}: {n} Korrekturen in {time.time() - t0:.0f} s", flush=True)
+    except Exception as e:  # noqa: BLE001 -- dann bleibt der (schon gute) Entwurf
+        print(f"[Jahr] Redaktion fehlgeschlagen: {type(e).__name__}: {e}", flush=True)
     return _namen_sichern(fertig, lang) if lang != "de" else fertig
