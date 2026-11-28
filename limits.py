@@ -31,8 +31,8 @@ LIMITS = {
     "berechnung": ("LIMIT_BERECHNUNG", 300, "Chart-Berechnungen"),
     "gedaechtnis": ("LIMIT_GEDAECHTNIS", 10, "Gedaechtnis-Updates"),
     # Jahreshoroskop: zwei gruendliche Claude-Aufrufe (~0,5 $) -- je Konto und gesamt gedeckelt
-    "jahr": ("LIMIT_JAHR", 2, "Jahreshoroskope"),
-    "jahr_gesamt": ("LIMIT_JAHR_GESAMT", 40, "Jahreshoroskope (gesamt)"),
+    "jahr": ("LIMIT_JAHR", 1, "Jahreshoroskope"),
+    "jahr_gesamt": ("LIMIT_JAHR_GESAMT", 10, "Jahreshoroskope (gesamt)"),
     # Schnellstart ohne Login, pro IP-Adresse
     # Viele Handy-Nutzer teilen sich eine IP (CGNAT), daher grosszuegig.
     "oeffentlich": ("LIMIT_OEFFENTLICH", 200, "Vorschau-Abfragen"),
