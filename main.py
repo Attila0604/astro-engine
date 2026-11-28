@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -23,6 +23,8 @@ from agents import norm_lang
 from auth_guard import require_soraya_api_key
 from auth_user import get_current_supabase_user, require_user_or_api_key
 import analysis_jobs
+import jahres_jobs
+import pdf_druck
 import synastrie_jobs
 import limits
 from supabase_client import (
@@ -441,6 +443,10 @@ def health():
             "/mobile/analysis/save",
             "/mobile/analysis/start",
             "/mobile/analysis/status",
+            "/mobile/analysis/pdf",
+            "/mobile/jahr/start",
+            "/mobile/jahr/status",
+            "/mobile/jahr/pdf",
             "/mobile/synastry/start",
             "/mobile/synastry/status",
             "/mobile/horoscope/save",
@@ -591,6 +597,117 @@ def mobile_analysis_status(
         latest = get_latest_analysis(user["id"], person_id, lang)
         return {"ok": True, "data": {**st, "source": "created", "analysis": latest.get("data")}}
     return {"ok": True, "data": st}
+
+
+class MobileJahrStartIn(BaseModel):
+    person_id: str
+    lang: Optional[str] = None
+    jahr: Optional[int] = None
+    force_new: bool = False
+
+
+def _jahr_wert(jahr: Optional[int]) -> int:
+    j = jahr or jahres_jobs.standard_jahr()
+    if j not in (jahres_jobs.standard_jahr(), jahres_jobs.standard_jahr() - 1):
+        raise HTTPException(status_code=400, detail="Jahr nicht verfuegbar.")
+    return j
+
+
+@app.post("/mobile/jahr/start")
+async def mobile_jahr_start(payload: MobileJahrStartIn, user: dict = Depends(get_current_supabase_user)):
+    """Jahreshoroskop: vorhandenes sofort liefern, sonst im Hintergrund erstellen (1-3 Minuten)."""
+    lang, jahr = norm_lang(payload.lang), _jahr_wert(payload.jahr)
+    person_row = get_person(user["id"], payload.person_id)
+    if not person_row["ok"]:
+        return person_row
+    if not person_row.get("data"):
+        return {"ok": False, "error": "Profil nicht gefunden."}
+    if not payload.force_new:
+        da = await asyncio.to_thread(jahres_jobs.laden, user["id"], payload.person_id, jahr, lang)
+        if da:
+            return {"ok": True, "data": {"status": "fertig", "source": "cached", "jahr": jahr, "horoskop": da}}
+    return {"ok": True, "data": {**jahres_jobs.starten(user["id"], payload.person_id, jahr, lang), "jahr": jahr}}
+
+
+@app.get("/mobile/jahr/status")
+async def mobile_jahr_status(person_id: str, lang: Optional[str] = None, jahr: Optional[int] = None,
+                             user: dict = Depends(get_current_supabase_user)):
+    lang, jahr = norm_lang(lang), _jahr_wert(jahr)
+    st = jahres_jobs.stand(user["id"], person_id, jahr, lang)
+    if st and st["status"] != "fertig":
+        return {"ok": True, "data": {**st, "jahr": jahr}}
+    da = await asyncio.to_thread(jahres_jobs.laden, user["id"], person_id, jahr, lang)
+    if da:
+        return {"ok": True, "data": {**(st or {}), "status": "fertig", "jahr": jahr, "horoskop": da}}
+    return {"ok": True, "data": {"status": "keiner", "jahr": jahr}}
+
+
+def _pdf_antwort(pdf: bytes, name: str) -> Response:
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
+def _dateiname(text: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9]+", "-", t).strip("-") or "Soraya"
+
+
+@app.get("/mobile/jahr/pdf")
+async def mobile_jahr_pdf(person_id: str, lang: Optional[str] = None, jahr: Optional[int] = None,
+                          user: dict = Depends(get_current_supabase_user)):
+    lang, jahr = norm_lang(lang), _jahr_wert(jahr)
+    da = await asyncio.to_thread(jahres_jobs.laden, user["id"], person_id, jahr, lang)
+    if not da:
+        raise HTTPException(status_code=404, detail="Jahreshoroskop noch nicht erstellt.")
+    pdf = await asyncio.to_thread(lambda: pdf_druck.als_pdf(pdf_druck.jahr_html(da)))
+    name = (da.get("kopf") or {}).get("name") or ""
+    return _pdf_antwort(pdf, f"Soraya-{jahr}-{_dateiname(name)}.pdf")
+
+
+_MUSTER_PDF: dict[str, bytes] = {}
+
+
+@app.get("/public/muster/jahr.pdf")
+async def public_muster_jahr(lang: Optional[str] = None):
+    """Muster-Jahreshoroskop (erfundene Person) -- zum Zeigen und um das PDF auf dem Server zu pruefen."""
+    lang = norm_lang(lang)
+    pfad = os.path.join(pdf_druck.ORDNER, f"muster-{lang}.json")
+    if not os.path.exists(pfad):
+        lang, pfad = "hu", os.path.join(pdf_druck.ORDNER, "muster-hu.json")
+    if lang not in _MUSTER_PDF:
+        with open(pfad, encoding="utf-8") as f:
+            daten = json.load(f)
+        _MUSTER_PDF[lang] = await asyncio.to_thread(lambda: pdf_druck.als_pdf(pdf_druck.jahr_html(daten)))
+    return Response(content=_MUSTER_PDF[lang], media_type="application/pdf",
+                    headers={"Content-Disposition": 'inline; filename="Soraya-minta-2027.pdf"'})
+
+
+@app.get("/mobile/analysis/pdf")
+async def mobile_analysis_pdf(person_id: str, lang: Optional[str] = None, user: dict = Depends(get_current_supabase_user)):
+    """Die gespeicherte Tiefen-Analyse als edles PDF (mit Planeten-Tabelle)."""
+    lang = norm_lang(lang)
+    latest = get_latest_analysis(user["id"], person_id, lang)
+    if not latest["ok"] or not latest.get("data"):
+        raise HTTPException(status_code=404, detail="Noch keine Analyse vorhanden.")
+    row = get_person(user["id"], person_id)
+    if not row["ok"] or not row.get("data"):
+        raise HTTPException(status_code=404, detail="Profil nicht gefunden.")
+
+    def bauen() -> bytes:
+        natal = ce.compute_natal(person_row_to_engine_person(row["data"]))
+        if not natal["ok"]:
+            raise RuntimeError(natal.get("error"))
+        zeit = bool(natal["data"]["meta"].get("time_known", True))
+        planeten = [{"name": p["name"], "sign": p["sign"], "house": p.get("house") if zeit else None}
+                    for p in natal["data"]["points"]
+                    if p["name"] in ("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto")
+                    or (zeit and p["name"] in ("Ascendant", "Medium_Coeli"))]
+        kopf = jahres_jobs.kopf(row["data"], natal["data"])
+        return pdf_druck.als_pdf(pdf_druck.radix_html(kopf, latest["data"].get("reading") or "", planeten, lang))
+
+    pdf = await asyncio.to_thread(bauen)
+    return _pdf_antwort(pdf, f"Soraya-{_dateiname(row['data'].get('name') or '')}.pdf")
 
 
 @app.post("/mobile/analysis/save")

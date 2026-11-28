@@ -1,0 +1,162 @@
+"""
+jahres_text.py -- Text des Jahreshoroskops (zwei Claude-Aufrufe).
+
+1. Schreiben: aus den gerechneten Jahresdaten (jahr.als_text) ein strukturiertes Jahreshoroskop (JSON).
+2. Muttersprachliche Endredaktion: liest alles wie eine muttersprachliche Astrologin, prueft jede Aussage gegen
+   die Daten (Datum, Zeichen, Planet), die Logik und die Sprache -- und gibt dasselbe JSON verbessert zurueck.
+Danach letzte Sicherung: keine deutschen Zeichen-/Planetennamen in en/hu/it.
+
+Railway: JAHR_MODEL (Standard claude-opus-5-5), JAHR_EFFORT (Standard high).
+"""
+from __future__ import annotations
+
+import json
+import os
+
+import namen
+from agents import _get_client, norm_lang, with_lang
+
+MODEL = os.environ.get("JAHR_MODEL", "claude-opus-5-5")
+EFFORT = os.environ.get("JAHR_EFFORT", "high")
+SPRACHE = {"de": "German", "en": "English", "hu": "Hungarian", "it": "Italian"}
+
+_EINTRAG = {"type": "object", "properties": {"titel": {"type": "string"}, "text": {"type": "string"}},
+            "required": ["titel", "text"], "additionalProperties": False}
+_ZEIT = {"type": "object", "properties": {"wann": {"type": "string"}, "text": {"type": "string"}},
+         "required": ["wann", "text"], "additionalProperties": False}
+_WERTE = {"type": "object", "properties": {k: {"type": "integer", "enum": [1, 2, 3]} for k in ("liebe", "arbeit", "energie")},
+          "required": ["liebe", "arbeit", "energie"], "additionalProperties": False}
+_MONAT = {"type": "object", "properties": {
+    "wort": {"type": "string"}, "himmel": {"type": "string"}, "liebe": {"type": "string"}, "arbeit": {"type": "string"},
+    "tipp": {"type": "string"}, "tag": {"type": "string"}, "werte": _WERTE},
+    "required": ["wort", "himmel", "liebe", "arbeit", "tipp", "tag", "werte"], "additionalProperties": False}
+SCHEMA = {"type": "object", "properties": {
+    "titel": {"type": "string"}, "einleitung": {"type": "string"},
+    "themen": {"type": "array", "items": _EINTRAG}, "sternstunden": {"type": "array", "items": _ZEIT},
+    "langsam": {"type": "array", "items": _ZEIT}, "langsam_hinweis": {"type": "string"},
+    "monate": {"type": "array", "items": _MONAT}, "schluss_titel": {"type": "string"}, "schluss": {"type": "string"}},
+    "required": ["titel", "einleitung", "themen", "sternstunden", "langsam", "langsam_hinweis", "monate",
+                 "schluss_titel", "schluss"], "additionalProperties": False}
+
+
+def _system_schreiben(lang: str) -> str:
+    s = SPRACHE[lang]
+    return f"""You are Soraya, a warm, wise and precise astrologer. You write a PERSONAL yearly horoscope in {s} for one
+woman or man, addressed informally ("you"), from the computed sky data you receive. It becomes a beautiful PDF and an app page.
+
+WHAT MATTERS MOST, in this order (if two rules conflict, the higher one wins):
+1. TRUE. Use only the given data. Every date, sign, planet and event you mention must appear in the data exactly like
+   that. Invent nothing (no aspects, dates, eclipses, numbers, quotes). Interpret, but never state something as a
+   fact that the data does not contain. Describe tendencies and chances, never fixed events (no "you will meet X").
+2. LOGICAL. Each statement follows from its reason in the sky, and the reason fits (Moon = feelings, home, family;
+   Sun = vitality, self, recognition; Mercury = talks, contracts, thinking; Venus = love, beauty, pleasure, money
+   spent on joy; Mars = drive, courage, conflicts; Jupiter = luck, growth, generosity; Saturn = patience,
+   responsibility, structure, maturing; Uranus = surprise, change, freedom; Neptune = dreams, intuition, also
+   confusion; Pluto = deep transformation). Harmonious contacts (trine, sextile) ease; tense ones (square,
+   opposition) challenge; conjunctions intensify. A month's ratings must match its text. No contradictions between
+   the overview, the highlights and the months.
+3. NATIVE LANGUAGE. Write as a native {s} author writes for her readers – never translated, never stiff, never
+   kitschy. Simple, common words, natural word order, flawless grammar and spelling. Prefer short, clear sentences.
+4. UNDERSTANDABLE WITHOUT KNOWLEDGE. No jargon in the text (no "square", "trine", "sextile", "opposition",
+   "conjunction", "transit", "house" numbers). Say it in everyday words: "puts your patience to the test",
+   "supports", "stands opposite", "meets". "Retrograde" may appear once, explained ("moves backwards").
+5. POSITIVE AND CONCRETE. Honest but encouraging: a challenge always comes with its meaning and a way through.
+   Every tip is a small, concrete action. No health, legal or financial promises.
+
+STRUCTURE (JSON):
+- "titel": the theme of the year, max. 8 words (e.g. "The year of connection and fulfilment").
+- "einleitung": 2–3 sentences: the big picture of the year.
+- "themen": exactly 3 big themes: "titel" max. 4 words, "text" 2–3 sentences naming the real planet and period.
+- "sternstunden": 3–5 best moments: "wann" = a date or period in natural {s} form (e.g. a day and month name),
+  "text" max. 14 words.
+- "langsam": 2–5 times to slow down (retrograde Mercury, Mars, tense contacts): "wann" like above, "text" max.
+  14 words or empty if a shared hint follows; "langsam_hinweis": one sentence of advice for these times (may be "").
+- "monate": exactly 12, January to December. "wort": the word of the month (1–2 words). "himmel": 1–2 sentences,
+  what happens in the sky this month for THIS person, in everyday words, with dates from the data. "liebe",
+  "arbeit" (work and money): 1–2 sentences each. "tipp": one concrete thing to do. "tag": the key day of the month
+  from the data, "date – short reason" (max. 8 words). "werte": 1–3 for love, work, energy (3 = especially
+  favourable), honest: not every month is 3/3/3.
+- "schluss_titel" max. 6 words, "schluss" 2 sentences: a warm send-off into the year.
+Write all dates in the natural {s} way, never ISO format. Month names are shown by the app – do not repeat them
+at the start of "himmel"."""
+
+
+def _system_redaktion(lang: str) -> str:
+    s = SPRACHE[lang]
+    return f"""You are the final editor of a personal yearly horoscope in {s}: a native {s} author and an expert
+astrologer at the same time. You receive the sky data (the only facts) and the finished text as JSON.
+
+Go through EVERY field and fix:
+1. FACTS: every date, sign, planet and event must match the data exactly. Correct wrong dates, signs or planets;
+   remove what the data does not support.
+2. LOGIC: the reason from the sky must fit the statement; ratings must fit the month text; overview, highlights and
+   months must not contradict each other; no promises of fixed events.
+3. LANGUAGE: it must read as if a native {s} author had written it from the start – natural word choice, flawless
+   grammar, spelling and accents, no calques, no kitsch, no stiff or bookish phrases, no repetition of the same word
+   in neighbouring sentences. Replace jargon (square, trine, opposition, conjunction, transit, house numbers) with
+   everyday words.
+Keep the structure, the meaning, the length and the warm, encouraging tone. A field that is already perfect stays
+exactly as it is. Return the complete JSON."""
+
+
+async def _json(system: str, nutzer: str, max_tokens: int = 32000) -> dict:
+    kw = {"extra_body": {"thinking": {"type": "adaptive"},
+                         "output_config": {"effort": EFFORT, "format": {"type": "json_schema", "schema": SCHEMA}}}}
+    async with _get_client().messages.stream(model=MODEL, max_tokens=max_tokens, system=system,
+                                             messages=[{"role": "user", "content": nutzer}], **kw) as stream:
+        antwort = await stream.get_final_message()
+    if antwort.stop_reason == "refusal":
+        raise RuntimeError("Claude hat abgelehnt")
+    if antwort.stop_reason == "max_tokens":
+        raise RuntimeError("Antwort zu lang (max_tokens)")
+    text = "".join(b.text for b in antwort.content if b.type == "text")
+    return json.loads(text)
+
+
+def pruefe(d: dict) -> list[str]:
+    """Formale Pruefung (ohne KI): Anzahl Monate, Themen, Werte."""
+    fehler = []
+    if len(d.get("monate") or []) != 12:
+        fehler.append(f"{len(d.get('monate') or [])} statt 12 Monate")
+    if len(d.get("themen") or []) != 3:
+        fehler.append("nicht genau 3 Themen")
+    if not d.get("sternstunden"):
+        fehler.append("keine Sternstunden")
+    return fehler
+
+
+def _namen_sichern(wert, lang: str):
+    if isinstance(wert, str):
+        return namen.ersetze_namen(wert, lang)
+    if isinstance(wert, list):
+        return [_namen_sichern(x, lang) for x in wert]
+    if isinstance(wert, dict):
+        return {k: _namen_sichern(v, lang) for k, v in wert.items()}
+    return wert
+
+
+async def schreibe(fakten_text: str, lang: str, fortschritt=None) -> dict:
+    """Jahreshoroskop schreiben + Endredaktion. Gibt das fertige JSON zurueck."""
+    lang = norm_lang(lang)
+
+    def phase(p):
+        if fortschritt:
+            fortschritt(p)
+
+    phase("schreiben")
+    entwurf = await _json(with_lang(_system_schreiben(lang), lang), fakten_text)
+    fehler = pruefe(entwurf)
+    if fehler:                                   # ein zweiter Versuch mit Hinweis
+        entwurf = await _json(with_lang(_system_schreiben(lang), lang),
+                              fakten_text + "\n\nYour first draft had these problems, avoid them: " + "; ".join(fehler))
+        if pruefe(entwurf):
+            raise RuntimeError("Jahreshoroskop unvollstaendig: " + "; ".join(pruefe(entwurf)))
+    phase("pruefen")
+    try:
+        fertig = await _json(with_lang(_system_redaktion(lang), lang),
+                             f"SKY DATA:\n{fakten_text}\n\nTEXT (JSON):\n{json.dumps(entwurf, ensure_ascii=False)}")
+        if pruefe(fertig):
+            fertig = entwurf
+    except Exception:  # noqa: BLE001 -- dann bleibt der (schon gute) Entwurf
+        fertig = entwurf
+    return _namen_sichern(fertig, lang) if lang != "de" else fertig

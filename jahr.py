@@ -1,0 +1,313 @@
+"""
+jahr.py -- der Himmel eines ganzen Jahres fuer eine Person (Jahreshoroskop, Wunsch Attila 28.11.2026).
+
+Alles hier ist gerechnet, nichts geraten (Swiss Ephemeris ueber pyswisseph, das kerykeion mitbringt):
+  - Transite der langsamen Planeten (Jupiter, Saturn, Uranus, Neptun, Pluto) zum Geburtshoroskop,
+    mit Zeitraum und genauestem Tag
+  - Zeichenwechsel von Jupiter und Saturn, Haus des Jupiters/Saturns (nur mit Geburtszeit)
+  - rueckwaertse Phasen (Merkur, Venus, Mars, Jupiter, Saturn)
+  - Neu- und Vollmonde, Finsternisse; was davon einen persoenlichen Punkt beruehrt
+  - Venus und Mars je Monat (Zeichen)
+Daraus entsteht ein Text fuer Claude (jahres_text), in dem die Namen schon in der Zielsprache stehen.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone
+
+import swisseph as swe
+
+import namen
+
+ZEICHEN = ["Ari", "Tau", "Gem", "Can", "Leo", "Vir", "Lib", "Sco", "Sag", "Cap", "Aqu", "Pis"]
+PLANETEN = {"Sun": swe.SUN, "Moon": swe.MOON, "Mercury": swe.MERCURY, "Venus": swe.VENUS, "Mars": swe.MARS,
+            "Jupiter": swe.JUPITER, "Saturn": swe.SATURN, "Uranus": swe.URANUS, "Neptune": swe.NEPTUNE,
+            "Pluto": swe.PLUTO}
+LANGSAM = ["Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"]
+# Orbis je transitierendem Planeten (Grad): eng genug, dass es wirklich "dran" ist
+ORBIS = {"Jupiter": 1.5, "Saturn": 1.5, "Uranus": 1.0, "Neptune": 1.0, "Pluto": 1.0}
+ASPEKTE = {0: "conjunction", 60: "sextile", 90: "square", 120: "trine", 180: "opposition"}
+NATAL_ZIELE = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "ascendant", "medium_coeli"]
+RUECKLAEUFIG = ["Mercury", "Venus", "Mars", "Jupiter", "Saturn"]
+
+
+def _flags() -> int:
+    return swe.FLG_SWIEPH | swe.FLG_SPEED
+
+
+def _jd(d: date, stunde: float = 12.0) -> float:
+    return swe.julday(d.year, d.month, d.day, stunde)
+
+
+def _datum(jd: float) -> date:
+    y, m, d, _ = swe.revjul(jd)
+    return date(y, m, d)
+
+
+def laenge(jd: float, planet: str) -> tuple[float, float]:
+    """(ekliptikale Laenge, Geschwindigkeit Grad/Tag)."""
+    werte, _ = swe.calc_ut(jd, PLANETEN[planet], _flags())
+    return werte[0] % 360, werte[3]
+
+
+def zeichen_von(lon: float) -> str:
+    return ZEICHEN[int(lon // 30) % 12]
+
+
+def _abstand(a: float, b: float) -> float:
+    return abs((a - b + 180) % 360 - 180)
+
+
+def _tage(jahr: int) -> list[date]:
+    d, ende, out = date(jahr, 1, 1), date(jahr, 12, 31), []
+    while d <= ende:
+        out.append(d)
+        d += timedelta(days=1)
+    return out
+
+
+def natal_punkte(natal: dict) -> dict[str, float]:
+    """Schluessel (sun, moon, ..., ascendant) -> Laenge. Ohne Geburtszeit keine Achsen."""
+    zeit = (natal.get("meta") or {}).get("time_known", True)
+    out = {}
+    for p in natal.get("points") or []:
+        key = str(p.get("name") or "").lower()
+        if key in NATAL_ZIELE and (zeit or key not in ("ascendant", "medium_coeli")):
+            out[key] = float(p["abs_pos"])
+    if zeit:
+        b3 = (natal.get("big_three") or {}).get("ascendant")
+        if b3 and "ascendant" not in out:
+            out["ascendant"] = float(b3["abs_pos"])
+    return out
+
+
+def transite(jahr: int, punkte: dict[str, float]) -> list[dict]:
+    """Zeitraeume, in denen ein langsamer Planet einen Geburtspunkt eng beruehrt."""
+    tage = _tage(jahr)
+    out = []
+    for pl in LANGSAM:
+        lons = [laenge(_jd(d), pl)[0] for d in tage]
+        for ziel, nl in punkte.items():
+            for winkel, art in ASPEKTE.items():
+                lauf = None
+                for d, lon in zip(tage, lons):
+                    orb = abs(_abstand(lon, nl) - winkel)
+                    if orb <= ORBIS[pl]:
+                        if lauf is None:
+                            lauf = {"planet": pl, "aspekt": art, "ziel": ziel, "von": d, "bis": d, "exakt": d, "orb": orb}
+                        else:
+                            lauf["bis"] = d
+                            if orb < lauf["orb"]:
+                                lauf["exakt"], lauf["orb"] = d, orb
+                    elif lauf is not None:
+                        out.append(lauf)
+                        lauf = None
+                if lauf is not None:
+                    out.append(lauf)
+    out.sort(key=lambda t: t["von"])
+    return out
+
+
+def rueckwaerts(jahr: int) -> list[dict]:
+    tage = _tage(jahr)
+    out = []
+    for pl in RUECKLAEUFIG:
+        lauf = None
+        for d in tage:
+            lon, v = laenge(_jd(d), pl)
+            if v < 0:
+                if lauf is None:
+                    lauf = {"planet": pl, "von": d, "bis": d, "zeichen": zeichen_von(lon)}
+                lauf["bis"] = d
+            elif lauf is not None:
+                out.append(lauf)
+                lauf = None
+        if lauf is not None:
+            out.append(lauf)
+    out.sort(key=lambda r: r["von"])
+    return out
+
+
+def zeichenwechsel(jahr: int, planeten=("Jupiter", "Saturn", "Uranus", "Neptune")) -> list[dict]:
+    tage = _tage(jahr)
+    out = []
+    for pl in planeten:
+        vorher = zeichen_von(laenge(_jd(tage[0] - timedelta(days=1)), pl)[0])
+        for d in tage:
+            z = zeichen_von(laenge(_jd(d), pl)[0])
+            if z != vorher:
+                out.append({"planet": pl, "datum": d, "zeichen": z})
+                vorher = z
+    out.sort(key=lambda w: w["datum"])
+    return out
+
+
+def _sonne_mond(jd: float) -> float:
+    return (laenge(jd, "Moon")[0] - laenge(jd, "Sun")[0]) % 360
+
+
+def mondphasen(jahr: int) -> list[dict]:
+    """Neu- und Vollmonde (auf die Stunde genau, Datum in UTC)."""
+    out = []
+    jd, ende = _jd(date(jahr, 1, 1), 0), _jd(date(jahr + 1, 1, 1), 0)
+    schritt = 0.25
+    vorher = _sonne_mond(jd)
+    while jd < ende:
+        jetzt = _sonne_mond(jd + schritt)
+        for ziel, art in ((0.0, "neu"), (180.0, "voll")):
+            a, b = (vorher - ziel) % 360, (jetzt - ziel) % 360
+            if a > 300 and b < 60:                      # Uebergang ueber das Ziel
+                lo, hi = jd, jd + schritt
+                for _ in range(30):
+                    mid = (lo + hi) / 2
+                    if (_sonne_mond(mid) - ziel) % 360 > 180:
+                        lo = mid
+                    else:
+                        hi = mid
+                lon = laenge(hi, "Moon")[0]
+                out.append({"art": art, "datum": _datum(hi), "jd": hi, "laenge": lon, "zeichen": zeichen_von(lon)})
+        vorher = jetzt
+        jd += schritt
+    return out
+
+
+def finsternisse(jahr: int) -> list[dict]:
+    out = []
+    start, ende = _jd(date(jahr, 1, 1), 0), _jd(date(jahr + 1, 1, 1), 0)
+    jd = start
+    while True:
+        ret, tret = swe.sol_eclipse_when_glob(jd, swe.FLG_SWIEPH, 0)
+        if tret[0] >= ende:
+            break
+        art = ("total" if ret & swe.ECL_TOTAL else "ringfoermig" if ret & swe.ECL_ANNULAR
+               else "hybrid" if ret & swe.ECL_ANNULAR_TOTAL else "partiell")
+        lon = laenge(tret[0], "Sun")[0]
+        out.append({"art": "sonne", "typ": art, "datum": _datum(tret[0]), "laenge": lon, "zeichen": zeichen_von(lon)})
+        jd = tret[0] + 20
+    jd = start
+    while True:
+        ret, tret = swe.lun_eclipse_when(jd, swe.FLG_SWIEPH, 0)
+        if tret[0] >= ende:
+            break
+        art = "total" if ret & swe.ECL_TOTAL else "partiell" if ret & swe.ECL_PARTIAL else "halbschatten"
+        lon = laenge(tret[0], "Moon")[0]
+        out.append({"art": "mond", "typ": art, "datum": _datum(tret[0]), "laenge": lon, "zeichen": zeichen_von(lon)})
+        jd = tret[0] + 20
+    out.sort(key=lambda f: f["datum"])
+    return out
+
+
+def haus_von(lon: float, natal: dict) -> int | None:
+    """Placidus-Haus einer Laenge (nur mit Geburtszeit)."""
+    if not (natal.get("meta") or {}).get("time_known", True):
+        return None
+    spitzen = [float(h["cusp_abs_pos"]) for h in natal.get("houses") or []]
+    if len(spitzen) != 12:
+        return None
+    for i in range(12):
+        a, b = spitzen[i], spitzen[(i + 1) % 12]
+        if (lon - a) % 360 < (b - a) % 360:
+            return i + 1
+    return None
+
+
+def berechne(natal: dict, jahr: int) -> dict:
+    """Alle Fakten des Jahres fuer diese Person."""
+    punkte = natal_punkte(natal)
+    phasen = mondphasen(jahr)
+    fins = finsternisse(jahr)
+    beruehrt = []                       # Mondphasen / Finsternisse auf einem Geburtspunkt
+    for e in phasen + fins:
+        orb_max = 5.0 if e in fins else 3.0
+        for ziel, nl in punkte.items():
+            if _abstand(e["laenge"], nl) <= orb_max:
+                beruehrt.append({**{k: v for k, v in e.items() if k != "jd"}, "ziel": ziel,
+                                 "orb": round(_abstand(e["laenge"], nl), 1)})
+    monate = []
+    for m in range(1, 13):
+        mitte = _jd(date(jahr, m, 15))
+        eintrag = {"monat": m}
+        for pl in ("Venus", "Mars", "Jupiter", "Saturn"):
+            lon = laenge(mitte, pl)[0]
+            eintrag[pl] = {"zeichen": zeichen_von(lon), "haus": haus_von(lon, natal)}
+        monate.append(eintrag)
+    return {
+        "jahr": jahr,
+        "zeit_bekannt": bool((natal.get("meta") or {}).get("time_known", True)),
+        "transite": transite(jahr, punkte),
+        "rueckwaerts": rueckwaerts(jahr),
+        "wechsel": zeichenwechsel(jahr),
+        "mondphasen": [{k: v for k, v in p.items() if k != "jd"} for p in phasen],
+        "finsternisse": fins,
+        "beruehrt": beruehrt,
+        "monate": monate,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Text fuer Claude (Namen in der Zielsprache, Beschriftung englisch = fuer alle Sprachen gleich)
+# ---------------------------------------------------------------------------
+_ZIEL_NAMEN = {"ascendant": "Ascendant", "medium_coeli": "Medium_Coeli"}
+_FINSTERNIS = {"total": "total", "ringfoermig": "annular", "hybrid": "hybrid", "partiell": "partial",
+               "halbschatten": "penumbral"}
+
+
+def _p(key: str, lang: str) -> str:
+    return namen.planet(_ZIEL_NAMEN.get(key, key[:1].upper() + key[1:]), lang)
+
+
+def _z(key: str, lang: str) -> str:
+    return namen.zeichen(key, lang)
+
+
+def _d(d: date) -> str:
+    return d.isoformat()
+
+
+def als_text(natal: dict, fakten: dict, lang: str) -> str:
+    b3 = natal["big_three"]
+    zeilen = [f"YEAR {fakten['jahr']} – sky data for this person (computed with the Swiss Ephemeris; the ONLY facts you may use)."]
+    zeilen.append(f"Birth chart: {_p('sun', lang)} in {_z(b3['sun']['sign'], lang)}, {_p('moon', lang)} in "
+                  f"{_z(b3['moon']['sign'], lang)}" + (f", {_p('ascendant', lang)} in {_z(b3['ascendant']['sign'], lang)}"
+                                                       if fakten["zeit_bekannt"] else " (birth time unknown: no ascendant, no houses)") + ".")
+    weitere = [p for p in natal.get("points") or [] if str(p.get("name")).lower() in ("mercury", "venus", "mars", "jupiter", "saturn")]
+    if weitere:
+        zeilen.append("Other natal planets: " + ", ".join(f"{_p(str(p['name']).lower(), lang)} in {_z(p['sign'], lang)}"
+                                                          + (f" (house {p['house']})" if fakten["zeit_bekannt"] and p.get("house") else "")
+                                                          for p in weitere) + ".")
+    zeilen.append("\nTRANSITS of the slow planets to the birth chart (period; exact = strongest day):")
+    for t in fakten["transite"]:
+        zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): transiting {_p(t['planet'].lower(), lang)} "
+                      f"{namen.aspekt(t['aspekt'], lang)} natal {_p(t['ziel'], lang)}")
+    if not fakten["transite"]:
+        zeilen.append("- (none within a tight orb – a calmer year)")
+    zeilen.append("\nSIGN CHANGES:")
+    for w in fakten["wechsel"]:
+        zeilen.append(f"- {_d(w['datum'])}: {_p(w['planet'].lower(), lang)} enters {_z(w['zeichen'], lang)}")
+    zeilen.append("\nRETROGRADE PERIODS:")
+    for r in fakten["rueckwaerts"]:
+        zeilen.append(f"- {_p(r['planet'].lower(), lang)}: {_d(r['von'])} to {_d(r['bis'])} (starts in {_z(r['zeichen'], lang)})")
+    zeilen.append("\nECLIPSES:")
+    for f in fakten["finsternisse"]:
+        zeilen.append(f"- {_d(f['datum'])}: {_FINSTERNIS[f['typ']]} {'solar' if f['art'] == 'sonne' else 'lunar'} eclipse in "
+                      f"{_z(f['zeichen'], lang)}")
+    zeilen.append("\nNEW AND FULL MOONS:")
+    for p in fakten["mondphasen"]:
+        zeilen.append(f"- {_d(p['datum'])}: {'new moon' if p['art'] == 'neu' else 'full moon'} in {_z(p['zeichen'], lang)}")
+    if fakten["beruehrt"]:
+        zeilen.append("\nPERSONAL HITS (a lunation or eclipse on a point of the birth chart):")
+        for b in fakten["beruehrt"]:
+            was = (f"{_FINSTERNIS[b['typ']]} {'solar' if b['art'] == 'sonne' else 'lunar'} eclipse" if "typ" in b
+                   else ("new moon" if b["art"] == "neu" else "full moon"))
+            zeilen.append(f"- {_d(b['datum'])}: {was} in {_z(b['zeichen'], lang)} close to natal {_p(b['ziel'], lang)}")
+    zeilen.append("\nMONTH BY MONTH (position on the 15th):")
+    for m in fakten["monate"]:
+        teile = []
+        for pl in ("Venus", "Mars", "Jupiter", "Saturn"):
+            e = m[pl]
+            teile.append(f"{_p(pl.lower(), lang)} in {_z(e['zeichen'], lang)}" + (f" (house {e['haus']})" if e["haus"] else ""))
+        zeilen.append(f"- month {m['monat']:02d}: " + ", ".join(teile))
+    return "\n".join(zeilen)
+
+
+def heute_utc() -> date:
+    return datetime.now(timezone.utc).date()
