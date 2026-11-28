@@ -606,6 +606,11 @@ class MobileJahrStartIn(BaseModel):
     force_new: bool = False
 
 
+def _jahr_aktiv() -> bool:
+    """Railway JAHR_AKTIV=1 schaltet das Jahreshoroskop ein (Standard aus, Wunsch Attila 28.11.)."""
+    return (os.environ.get("JAHR_AKTIV") or "").strip() == "1"
+
+
 def _jahr_wert(jahr: Optional[int]) -> int:
     j = jahr or jahres_jobs.standard_jahr()
     if j not in (jahres_jobs.standard_jahr(), jahres_jobs.standard_jahr() - 1):
@@ -616,6 +621,8 @@ def _jahr_wert(jahr: Optional[int]) -> int:
 @app.post("/mobile/jahr/start")
 async def mobile_jahr_start(payload: MobileJahrStartIn, user: dict = Depends(get_current_supabase_user)):
     """Jahreshoroskop: vorhandenes sofort liefern, sonst im Hintergrund erstellen (1-3 Minuten)."""
+    if not _jahr_aktiv():
+        return {"ok": False, "error": "Das Jahreshoroskop ist gerade noch nicht verfügbar."}
     lang, jahr = norm_lang(payload.lang), _jahr_wert(payload.jahr)
     person_row = get_person(user["id"], payload.person_id)
     if not person_row["ok"]:
@@ -692,6 +699,8 @@ def public_jahr_status():
 @app.post("/public/jahr-test")
 async def public_jahr_test(lang: Optional[str] = None):
     """Probelauf mit der erfundenen Muster-Person (hoechstens LIMIT_JAHR_TEST pro Tag)."""
+    if not _jahr_aktiv():
+        return {"ok": False, "error": "aus"}
     return {"ok": True, "data": jahres_jobs.test_starten(norm_lang(lang))}
 
 

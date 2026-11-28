@@ -124,6 +124,7 @@ def api(monkeypatch):
         return INHALT
 
     monkeypatch.setattr(jahres_text, "schreibe", fake_schreibe)
+    monkeypatch.setenv("JAHR_AKTIV", "1")
     main.app.dependency_overrides[main.get_current_supabase_user] = lambda: {"id": "u1"}
     limits.reset()
     with TestClient(main.app) as c:
@@ -157,3 +158,10 @@ def test_muster_pdf(api):
     c, _ = api
     r = c.get("/public/muster/jahr.pdf?lang=hu")
     assert r.status_code == 200 and r.content[:5] == b"%PDF-"
+
+
+def test_jahr_aus_ohne_schalter(api, monkeypatch):
+    c, _ = api
+    monkeypatch.delenv("JAHR_AKTIV")
+    assert c.post("/mobile/jahr/start", json={"person_id": "p1", "lang": "de"}).json()["ok"] is False
+    assert c.post("/public/jahr-test?lang=hu").json()["ok"] is False
