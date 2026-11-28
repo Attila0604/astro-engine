@@ -33,6 +33,7 @@ LIMITS = {
     # Jahreshoroskop: zwei gruendliche Claude-Aufrufe (~0,5 $) -- je Konto und gesamt gedeckelt
     "jahr": ("LIMIT_JAHR", 1, "Jahreshoroskope"),
     "jahr_gesamt": ("LIMIT_JAHR_GESAMT", 10, "Jahreshoroskope (gesamt)"),
+    "jahr_test": ("LIMIT_JAHR_TEST", 3, "Jahreshoroskop-Probelaeufe"),
     # Schnellstart ohne Login, pro IP-Adresse
     # Viele Handy-Nutzer teilen sich eine IP (CGNAT), daher grosszuegig.
     "oeffentlich": ("LIMIT_OEFFENTLICH", 200, "Vorschau-Abfragen"),
