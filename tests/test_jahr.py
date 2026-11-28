@@ -59,12 +59,11 @@ INHALT = {"titel": "Das Jahr der Verbindung", "einleitung": "E", "themen": [{"ti
 def test_text_zwei_durchgaenge_und_namen(monkeypatch):
     aufrufe = []
 
-    async def fake(system, nutzer, max_tokens=32000):
+    async def fake(system, nutzer, max_tokens=32000, schema=None, effort=None):
         aufrufe.append((system, nutzer))
-        d = json.loads(json.dumps(INHALT))
-        if len(aufrufe) == 2:
-            d["titel"] = "A Jungfrau éve"          # deutscher Rest -> wird ersetzt
-        return d
+        if len(aufrufe) == 2:                       # Endredaktion: Korrekturliste, mit deutschem Rest
+            return {"korrekturen": [{"alt": "Das Jahr der Verbindung", "neu": "A Jungfrau éve"}]}
+        return json.loads(json.dumps(INHALT))
 
     monkeypatch.setattr(jahres_text, "_json", fake)
     phasen = []
@@ -74,10 +73,10 @@ def test_text_zwei_durchgaenge_und_namen(monkeypatch):
 
 
 def test_unvollstaendig_zweiter_versuch(monkeypatch):
-    antworten = [{**INHALT, "monate": INHALT["monate"][:11]}, INHALT, INHALT]
+    antworten = [{**INHALT, "monate": INHALT["monate"][:11]}, INHALT]
 
-    async def fake(system, nutzer, max_tokens=32000):
-        return antworten.pop(0)
+    async def fake(system, nutzer, max_tokens=32000, schema=None, effort=None):
+        return antworten.pop(0) if schema is None else {"korrekturen": []}
 
     monkeypatch.setattr(jahres_text, "_json", fake)
     assert len(asyncio.run(jahres_text.schreibe("SKY", "de"))["monate"]) == 12 and not antworten

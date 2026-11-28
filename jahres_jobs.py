@@ -20,7 +20,7 @@ from supabase_client import get_person, get_supabase, person_row_to_engine_perso
 
 BUCKET = "soraya-dateien"
 PHASEN = ("chart", "himmel", "schreiben", "pruefen", "speichern")
-ERWARTET = 150                     # Sekunden (zwei gruendliche Claude-Aufrufe)
+ERWARTET = 180                     # Sekunden (Schreiben + kurze Endredaktion)
 AUFRAEUMEN_NACH = 30 * 60
 
 _JOBS: dict[tuple, dict] = {}
