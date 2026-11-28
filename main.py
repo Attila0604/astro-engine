@@ -683,6 +683,25 @@ async def public_muster_jahr(lang: Optional[str] = None):
                     headers={"Content-Disposition": 'inline; filename="Soraya-minta-2027.pdf"'})
 
 
+@app.get("/public/jahr-status")
+def public_jahr_status():
+    """Fehlersuche Jahreshoroskop: letzte Laeufe (Zeit, Sprache, Status, Dauer je Schritt, Fehler) -- ohne Personendaten."""
+    return {"ok": True, "data": list(jahres_jobs.PROTOKOLL)}
+
+
+@app.post("/public/jahr-test")
+async def public_jahr_test(lang: Optional[str] = None):
+    """Probelauf mit der erfundenen Muster-Person (hoechstens LIMIT_JAHR_TEST pro Tag)."""
+    return {"ok": True, "data": jahres_jobs.test_starten(norm_lang(lang))}
+
+
+@app.get("/public/jahr-test")
+def public_jahr_test_ergebnis(lang: Optional[str] = None):
+    lang = norm_lang(lang)
+    return {"ok": True, "data": {"stand": jahres_jobs.stand("test", "muster", jahres_jobs.standard_jahr(), lang),
+                                 "ergebnis": jahres_jobs.TEST_ERGEBNIS.get(lang)}}
+
+
 @app.get("/mobile/analysis/pdf")
 async def mobile_analysis_pdf(person_id: str, lang: Optional[str] = None, user: dict = Depends(get_current_supabase_user)):
     """Die gespeicherte Tiefen-Analyse als edles PDF (mit Planeten-Tabelle)."""
