@@ -227,6 +227,36 @@ def pruefe(d: dict) -> list[str]:
     return fehler
 
 
+_HU_JEGYEK = ["Kosban", "Bikában", "Ikrekben", "Rákban", "Oroszlánban", "Szűzben", "Mérlegben", "Skorpióban", "Nyilasban",
+              "Bakban", "Vízöntőben", "Halakban"]
+_HU_ARTIKEL = _re.compile(r"(?<![\wáéíóöőúüű])(?<!\ba )(?<!\bA )(?<!\baz )(?<!\bAz )(" + "|".join(_HU_JEGYEK) + r")\b")
+_HU_FORMEN = {"Jupiteroddal": "Jupitereddel", "Aszcendensededdel": "Aszcendenseddel", "Aszcendensededet": "Aszcendensedet",
+              "báját": "bájt"}
+
+
+def hu_feinschliff(text: str) -> str:
+    """Feste ungarische Formen, die das Modell immer wieder verfehlt: Artikel vor dem Zeichen ("a Kosban"), Endungen."""
+    def artikel(m):
+        wort = m.group(1)
+        return ("az " if wort[0] in "AEIOUÁÉÍÓÖŐÚÜŰ" else "a ") + wort
+    text = _HU_ARTIKEL.sub(artikel, text)
+    for alt, neu in _HU_FORMEN.items():
+        text = text.replace(alt, neu)
+    text = satzanfang_gross(text)
+    return text[:1].upper() + text[1:] if text[:2] in ("a ", "az") and text[:3] in ("a K", "a B", "a R", "a S", "a N",
+                                                                                     "a V", "a H", "a M", "az ") else text
+
+
+def _hu_alles(wert):
+    if isinstance(wert, str):
+        return hu_feinschliff(wert)
+    if isinstance(wert, list):
+        return [_hu_alles(x) for x in wert]
+    if isinstance(wert, dict):
+        return {k: _hu_alles(v) for k, v in wert.items()}
+    return wert
+
+
 def _namen_sichern(wert, lang: str):
     if isinstance(wert, str):
         return namen.ersetze_namen(wert, lang)
@@ -268,4 +298,6 @@ async def schreibe(fakten_text: str, lang: str, fortschritt=None) -> dict:
         print(f"[Jahr] Redaktion {lang}: {n} Korrekturen in {time.time() - t0:.0f} s", flush=True)
     except Exception as e:  # noqa: BLE001 -- dann bleibt der (schon gute) Entwurf
         print(f"[Jahr] Redaktion fehlgeschlagen: {type(e).__name__}: {e}", flush=True)
+    if lang == "hu":
+        fertig = _hu_alles(fertig)
     return _namen_sichern(fertig, lang) if lang != "de" else fertig
