@@ -16,6 +16,8 @@ import json
 import os
 import time
 
+import re as _re
+
 import namen
 from agents import ANALYSIS_MODEL, _get_client, norm_lang, with_lang
 
@@ -118,6 +120,14 @@ KORREKTUR_SCHEMA = {"type": "object", "properties": {"korrekturen": {"type": "ar
     "required": ["alt", "neu"], "additionalProperties": False}}}, "required": ["korrekturen"], "additionalProperties": False}
 
 
+_SATZANFANG = _re.compile(r"(^|[.!?…]\s+)([a-záéíóöőúüűàèìòù])")
+
+
+def satzanfang_gross(text: str) -> str:
+    """Nach dem Einsetzen von Korrekturen (z. B. "Jupiter" -> "a Jupiter") beginnt kein Satz klein."""
+    return _SATZANFANG.sub(lambda m: m.group(1) + m.group(2).upper(), text)
+
+
 def korrigieren(wert, korrekturen: list) -> tuple:
     """Wendet alt->neu auf alle Texte im JSON an. Gibt (neuer Wert, Anzahl) zurueck."""
     n = 0
@@ -130,7 +140,7 @@ def korrigieren(wert, korrekturen: list) -> tuple:
                 if isinstance(alt, str) and isinstance(neu, str) and len(alt.strip()) >= 3 and alt != neu and alt in x:
                     x = x.replace(alt, neu)
                     n += 1
-            return x
+            return satzanfang_gross(x)
         if isinstance(x, list):
             return [ersetze(y) for y in x]
         if isinstance(x, dict):
