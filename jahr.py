@@ -251,6 +251,12 @@ _FINSTERNIS = {"total": "total", "ringfoermig": "annular", "hybrid": "hybrid", "
                "halbschatten": "penumbral"}
 
 
+# Aspekte in Alltagsworten (die Fachwoerter landeten sonst im Text)
+_WIE = {"conjunction": "meets (strong, intensifying)", "sextile": "supports gently (harmonious)",
+        "trine": "supports strongly (harmonious)", "square": "challenges (tense)",
+        "opposition": "stands opposite (tense, about balance with others)"}
+
+
 def _p(key: str, lang: str) -> str:
     return namen.planet(_ZIEL_NAMEN.get(key, key[:1].upper() + key[1:]), lang)
 
@@ -276,8 +282,9 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
                                                           for p in weitere) + ".")
     zeilen.append("\nTRANSITS of the slow planets to the birth chart (period; exact = strongest day):")
     for t in fakten["transite"]:
-        zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): transiting {_p(t['planet'].lower(), lang)} "
-                      f"{namen.aspekt(t['aspekt'], lang)} natal {_p(t['ziel'], lang)}")
+        ziel = _p(t["ziel"], lang) if t["ziel"] != "medium_coeli" else "career point (MC)"
+        zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): {_p(t['planet'].lower(), lang)} "
+                      f"{_WIE[t['aspekt']]} the natal {ziel}")
     if not fakten["transite"]:
         zeilen.append("- (none within a tight orb – a calmer year)")
     zeilen.append("\nSIGN CHANGES:")
@@ -298,7 +305,8 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
         for b in fakten["beruehrt"]:
             was = (f"{_FINSTERNIS[b['typ']]} {'solar' if b['art'] == 'sonne' else 'lunar'} eclipse" if "typ" in b
                    else ("new moon" if b["art"] == "neu" else "full moon"))
-            zeilen.append(f"- {_d(b['datum'])}: {was} in {_z(b['zeichen'], lang)} close to natal {_p(b['ziel'], lang)}")
+            ziel = _p(b["ziel"], lang) if b["ziel"] != "medium_coeli" else "career point (MC)"
+            zeilen.append(f"- {_d(b['datum'])}: {was} in {_z(b['zeichen'], lang)} close to natal {ziel}")
     zeilen.append("\nMONTH BY MONTH (position on the 15th):")
     for m in fakten["monate"]:
         teile = []
