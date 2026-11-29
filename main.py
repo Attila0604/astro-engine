@@ -607,8 +607,8 @@ class MobileJahrStartIn(BaseModel):
 
 
 def _jahr_aktiv() -> bool:
-    """Railway JAHR_AKTIV=1 schaltet das Jahreshoroskop ein (Standard aus, Wunsch Attila 28.11.)."""
-    return (os.environ.get("JAHR_AKTIV") or "").strip() == "1"
+    """Seit 29.11. live (Freigabe Attila). Railway JAHR_AKTIV=0 schaltet es wieder aus."""
+    return (os.environ.get("JAHR_AKTIV") or "1").strip() != "0"
 
 
 def _jahr_wert(jahr: Optional[int]) -> int:
