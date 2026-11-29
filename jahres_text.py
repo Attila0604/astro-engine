@@ -81,18 +81,22 @@ WHAT MATTERS MOST, in this order (if two rules conflict, the higher one wins):
 STRUCTURE (JSON):
 - "titel": the theme of the year, max. 8 words (e.g. "The year of connection and fulfilment").
 - "einleitung": 2–3 sentences: the big picture of the year.
-- "portrait": "Your chart in brief": "titel" max. 6 words, "text" 5–7 sentences: what THIS person's Sun sign, Moon sign
-  and Ascendant mean together, plus the tightest birth-chart aspect (e.g. Sun meeting Jupiter), in everyday words –
+- "portrait": "Your chart in brief": "titel" max. 6 words, "text" 6–8 sentences: what THIS person's Sun sign, Moon sign
+  and Ascendant mean together, planets in the 1st house (e.g. Venus and Mars close to the Ascendant shape charisma and
+  love), plus the tightest birth-chart aspect (e.g. Sun meeting Jupiter), in everyday words –
   and one sentence on how this colours the year ahead. This is the most personal part: no sentence that fits everyone.
 - "themen": exactly 3 big themes: "titel" max. 4 words, "text" 2–3 sentences naming the real planet and period.
 - "sternstunden": 3–5 best moments: "wann" = a date or period in natural {s} form (e.g. a day and month name),
   "text" max. 14 words.
-- "langsam": 2–5 times to slow down (retrograde Mercury, Mars, tense contacts): "wann" like above, "text" max.
-  14 words or empty if a shared hint follows; "langsam_hinweis": one sentence of advice for these times (may be "").
+- "langsam": 3–5 times to slow down: FIRST the personal tense phases from the data (e.g. Saturn challenging the Sun,
+  Neptune challenging Mercury), then at most ONE entry for all Mercury retrograde periods together. "wann" like above,
+  "text" max. 16 words; "langsam_hinweis": one sentence of advice for these times (may be "").
 - "monate": exactly 12, January to December. "wort": the word of the month (1–2 words). "himmel": 1–2 sentences,
   what happens in the sky this month for THIS person, in everyday words, with dates from the data; mention EVERY
-  eclipse of that month (also the subtle ones). "bezug": exactly one sentence that ties the month to the birth chart
-  (e.g. "Because your Moon is in Libra, you feel this tension most in your relationships."). "liebe", "arbeit" (work
+  eclipse of that month (also the subtle ones) and ALL transits marked "exact this month". "bezug": exactly one sentence
+  that ties the month to the birth chart, built on the natal point that is actually touched this month (IC = home,
+  Moon = feelings …). Vary how these sentences begin – at most 3 may start the same way (e.g. "Because …", "In your
+  chart …", "For you this matters because …"). "liebe", "arbeit" (work
   and money): 2 sentences each, specific to this month's sky and this chart – never advice that fits anyone. "tipp": one concrete thing to do. "tag": the key day of the month
   from the data, "date – short reason" (max. 8 words). "werte": 1–3 for love, work, energy (3 = especially
   favourable), honest: not every month is 3/3/3. A month with both good and tense influences shows both sides in the
@@ -101,6 +105,10 @@ STRUCTURE (JSON):
   place), a planet meeting the IC (home, family, a move) or the Descendant (partnership), and every eclipse.
 - Planets in the transits are named with their meaning, never as a riddle ("Jupiter meets your Jupiter" is not
   understandable): e.g. "Jupiter strengthens your natural optimism", "Saturn tests your sense of duty".
+- A planet that forms an angle to its OWN birth position does not return there: say it "forms a tense angle with
+  its birth position" – never "reaches its birth place".
+- Retrograde: use one wording consistently ("moves backwards (retrograde)") and give the date it moves forward again
+  exactly as in the data. Never repeat the same phrase in two months.
 - Vary the verbs: never use the same verb for a planet effect more than 3 times in the whole text. Alternatives:
   supports, strengthens, favours, opens doors, brings tailwind / tests, challenges, slows down, puts pressure on,
   brings tension, asks for patience (in the target language, natural).
@@ -191,9 +199,11 @@ _FACHWORT = _re.compile(r"\b(kvadrát\w*|négyszög\w*|trigon\w*|szextil\w*|oppo
                         r"quadrat\w*|sextil\w*|konjunktion|aspekt\w*|quadratur\w*|trigono|sestil\w*|"
                         r"opposizion\w*|congiunzion\w*)\b", _re.IGNORECASE)
 _HU_HINWEIS = ("\nHungarian specifics: month names are lowercase inside a sentence (\"március 5. körül\", "
-               "\"november 25. és 29. között\"); every sentence needs its verb; zodiac signs with a suffix take the article: \"a Bakban\", \"az Oroszlánban\", "
-               "\"a Halakban\" (never \"Bakban\" alone); planets too: \"a Jupiter\", \"a Szaturnusz\". Possessive endings "
-               "must be correct (\"a Merkúrodat\", \"a Holdaddal\"). No \"MC\": say \"a hivatásod\".")
+               "\"november 25. és 29. között\"); every sentence needs its verb; indefinite object = indefinite conjugation "
+               "(\"írj le egy tervet\", not \"írd le egy tervet\"); penumbral lunar eclipse = \"félárnyékos holdfogyatkozás\"; "
+               "retrograde = \"visszafelé halad\" consistently; zodiac signs with a suffix take the article: \"a Bakban\", "
+               "\"az Oroszlánban\", \"a Halakban\" (never \"Bakban\" alone); planets too: \"a Jupiter\", \"a Szaturnusz\". "
+               "Possessive endings must be correct (\"a Merkúrodat\", \"a Holdaddal\"). No \"MC\": say \"a hivatásod\".")
 
 
 def fachwoerter(d) -> list[str]:

@@ -24,12 +24,12 @@ T = {
            "mond": "Mond", "aszendent": "Aszendent", "kurz": "Dein Jahr in Kürze", "sternstunden": "Die Sternstunden des Jahres",
            "langsam": "Hier langsamer", "blick": "Das Jahr auf einen Blick", "monatweise": "Monat für Monat",
            "spalte": ["Monat", "Wort des Monats", "Liebe", "Arbeit", "Energie"], "legende": "●●● = besonders günstige Zeit",
-           "himmel": "Am Himmel", "liebe": "Liebe", "arbeit": "Arbeit & Geld", "tipp": "Für dich", "tag": "Besonderer Tag",
+           "himmel": "Am Himmel", "liebe": "Liebe & Familie", "arbeit": "Arbeit & Geld", "tipp": "Für dich", "tag": "Besonderer Tag",
            "weg": "Für deinen Weg", "app": "Jeden Tag: Soraya",
            "app_text": "In der Soraya-App bekommst du jeden Tag dein persönliches Horoskop aus deinem eigenen Geburtshoroskop – und kannst den Sternen jederzeit Fragen stellen.",
            "app_link": "Kostenlos bei Google Play: „Soraya Astro“",
            "hinweis": "Dieses Horoskop wurde aus deinem Geburtshoroskop und dem Lauf der Planeten {jahr} berechnet. Es dient der Selbsterkenntnis und Unterhaltung und ersetzt keine medizinische, rechtliche oder finanzielle Beratung.",
-           "portrait": "Dein Horoskop in Kürze", "qr": "Scannen und gratis starten", "radix_titel": "Dein Geburtshoroskop", "radix_unter": "Persönliche Tiefen-Analyse", "planeten": "Deine Planeten",
+           "haus": "Haus", "portrait": "Dein Horoskop in Kürze", "qr": "Scannen und gratis starten", "radix_titel": "Dein Geburtshoroskop", "radix_unter": "Persönliche Tiefen-Analyse", "planeten": "Deine Planeten",
            "spalte_pl": ["Planet", "Zeichen", "Haus"],
            "radix_hinweis": "Diese Deutung wurde aus deinem Geburtshoroskop berechnet. Sie dient der Selbsterkenntnis und Unterhaltung und ersetzt keine medizinische, rechtliche oder finanzielle Beratung.",
            "fuss": "Soraya · {was}"},
@@ -39,12 +39,12 @@ T = {
            "aszendent": "Ascendant", "kurz": "Your year at a glance", "sternstunden": "Your star moments",
            "langsam": "Time to slow down", "blick": "The year at a glance", "monatweise": "Month by month",
            "spalte": ["Month", "Word of the month", "Love", "Work", "Energy"], "legende": "●●● = especially favourable",
-           "himmel": "In the sky", "liebe": "Love", "arbeit": "Work & money", "tipp": "For you", "tag": "Key day",
+           "himmel": "In the sky", "liebe": "Love & family", "arbeit": "Work & money", "tipp": "For you", "tag": "Key day",
            "weg": "For your journey", "app": "Every day: Soraya",
            "app_text": "In the Soraya app you get your personal horoscope every day, calculated from your own birth chart – and you can ask the stars anything, any time.",
            "app_link": "Free on Google Play: “Soraya Astro”",
            "hinweis": "This horoscope was calculated from your birth chart and the movement of the planets in {jahr}. It is meant for self-reflection and entertainment and does not replace medical, legal or financial advice.",
-           "portrait": "Your chart in brief", "qr": "Scan to start for free", "radix_titel": "Your birth chart", "radix_unter": "Personal in-depth reading", "planeten": "Your planets",
+           "haus": "House", "portrait": "Your chart in brief", "qr": "Scan to start for free", "radix_titel": "Your birth chart", "radix_unter": "Personal in-depth reading", "planeten": "Your planets",
            "spalte_pl": ["Planet", "Sign", "House"],
            "radix_hinweis": "This reading was calculated from your birth chart. It is meant for self-reflection and entertainment and does not replace medical, legal or financial advice.",
            "fuss": "Soraya · {was}"},
@@ -54,12 +54,12 @@ T = {
            "mond": "Hold", "aszendent": "Aszcendens", "kurz": "Az éved röviden", "sternstunden": "Az év csillagórái",
            "langsam": "Ilyenkor lassíts", "blick": "Az év egy pillantással", "monatweise": "Hónapról hónapra",
            "spalte": ["Hónap", "A hónap szava", "Szerelem", "Munka", "Energia"], "legende": "●●● = különösen kedvező időszak",
-           "himmel": "Az égen", "liebe": "Szerelem", "arbeit": "Munka és pénz", "tipp": "Neked", "tag": "Kiemelt nap",
+           "himmel": "Az égen", "liebe": "Szerelem és család", "arbeit": "Munka és pénz", "tipp": "Neked", "tag": "Kiemelt nap",
            "weg": "Útravaló", "app": "Minden napra: Soraya",
            "app_text": "A Soraya appban minden nap személyes horoszkópot kapsz a saját születési képletedből – és bármikor kérdezhetsz a csillagokról.",
            "app_link": "Ingyenes a Google Playen: „Soraya Astro”",
            "hinweis": "Ez a horoszkóp a születési képleted és a bolygók {jahr}-es járása alapján készült. Önismereti és szórakoztató célt szolgál, nem helyettesít orvosi, jogi vagy pénzügyi tanácsot.",
-           "portrait": "A horoszkópod röviden", "qr": "Olvasd be, és kezdd el ingyen", "radix_titel": "A születési horoszkópod", "radix_unter": "Személyes mélyelemzés", "planeten": "A bolygóid",
+           "haus": "ház", "portrait": "A horoszkópod röviden", "qr": "Olvasd be, és kezdd el ingyen", "radix_titel": "A születési horoszkópod", "radix_unter": "Személyes mélyelemzés", "planeten": "A bolygóid",
            "spalte_pl": ["Bolygó", "Jegy", "Ház"],
            "radix_hinweis": "Ez az elemzés a születési képleted alapján készült. Önismereti és szórakoztató célt szolgál, nem helyettesít orvosi, jogi vagy pénzügyi tanácsot.",
            "fuss": "Soraya · {was}"},
@@ -69,12 +69,12 @@ T = {
            "mond": "Luna", "aszendent": "Ascendente", "kurz": "Il tuo anno in breve", "sternstunden": "I tuoi momenti magici",
            "langsam": "Quando rallentare", "blick": "L'anno in un colpo d'occhio", "monatweise": "Mese per mese",
            "spalte": ["Mese", "Parola del mese", "Amore", "Lavoro", "Energia"], "legende": "●●● = periodo particolarmente favorevole",
-           "himmel": "Nel cielo", "liebe": "Amore", "arbeit": "Lavoro e denaro", "tipp": "Per te", "tag": "Giorno chiave",
+           "himmel": "Nel cielo", "liebe": "Amore e famiglia", "arbeit": "Lavoro e denaro", "tipp": "Per te", "tag": "Giorno chiave",
            "weg": "Per il tuo cammino", "app": "Ogni giorno: Soraya",
            "app_text": "Nell'app Soraya ricevi ogni giorno il tuo oroscopo personale, calcolato dal tuo tema natale – e puoi fare domande alle stelle in qualsiasi momento.",
            "app_link": "Gratis su Google Play: «Soraya Astro»",
            "hinweis": "Questo oroscopo è stato calcolato dal tuo tema natale e dal movimento dei pianeti nel {jahr}. Serve alla conoscenza di sé e all'intrattenimento e non sostituisce consigli medici, legali o finanziari.",
-           "portrait": "Il tuo tema in breve", "qr": "Inquadra e inizia gratis", "radix_titel": "Il tuo tema natale", "radix_unter": "Analisi personale approfondita", "planeten": "I tuoi pianeti",
+           "haus": "Casa", "portrait": "Il tuo tema in breve", "qr": "Inquadra e inizia gratis", "radix_titel": "Il tuo tema natale", "radix_unter": "Analisi personale approfondita", "planeten": "I tuoi pianeti",
            "spalte_pl": ["Pianeta", "Segno", "Casa"],
            "radix_hinweis": "Questa analisi è stata calcolata dal tuo tema natale. Serve alla conoscenza di sé e all'intrattenimento e non sostituisce consigli medici, legali o finanziari.",
            "fuss": "Soraya · {was}"},
@@ -150,6 +150,12 @@ body{{margin:0;font-family:Inter;color:#f4f0fa;font-size:10.4pt;line-height:1.6}
 .qr{{width:30mm;height:30mm;display:block;margin:0 auto 3mm;border-radius:2mm}}
 .bezug{{color:#f6e3b4;font-style:italic;margin:0 0 2.6mm;padding-left:4mm}}
 .portrait p{{font-size:11pt}}
+.pkarten{{display:flex;justify-content:space-between;margin:2mm 0 7mm}}
+.pkarten div{{width:31mm;padding:3.5mm 0;text-align:center;border:.6pt solid rgba(227,194,126,.33);border-radius:3pt;background:rgba(255,255,255,.04)}}
+.pkarten b{{display:block;font-family:Cinzel;font-size:6.6pt;letter-spacing:.18em;color:#d2c8e2;font-weight:400;text-transform:uppercase}}
+.pkarten .z{{display:block;font-family:Corm;font-size:13pt;color:#fff}}
+.pkarten .h{{display:block;font-size:7.6pt;color:#e3c27e}}
+.tabelle{{break-inside:avoid;margin-top:8mm}}
 .rahmen{{position:fixed;top:-13mm;bottom:-15mm;left:-11mm;right:-11mm;border:.6pt solid rgba(227,194,126,.33);border-radius:3pt}}
 .verlauf{{position:fixed;top:-22mm;left:-20mm;width:210mm;height:150mm;
   background:radial-gradient(circle at 50% 0%,rgba(72,40,140,.5),rgba(18,10,42,0) 72%)}}
@@ -237,6 +243,25 @@ def _titel(lang: str, oben: str, gross: str, motto: str, kopf: dict) -> str:
  <div class="drei">{"".join(drei)}</div></section>'''
 
 
+def _haus_text(n, lang: str) -> str:
+    if not n:
+        return ""
+    return f"{n}. {T[lang]['haus']}" if lang in ("hu", "de") else f"{T[lang]['haus']} {n}"
+
+
+def _planeten_karten(kopf: dict, lang: str) -> str:
+    t = T[lang]
+    karten = []
+    for p in kopf.get("planeten") or []:
+        karten.append(f'<div><span class="gl">{GLYPHE.get(p.get("sign"), "")}\ufe0e</span><b>{e(namen.planet(p["name"], lang))}</b>'
+                      f'<span class="z">{e(namen.zeichen(p.get("sign"), lang))}</span>'
+                      f'<span class="h">{e(_haus_text(p.get("house"), lang))}</span></div>')
+    if kopf.get("aszendent"):
+        karten.insert(2, f'<div><span class="gl">{GLYPHE.get(kopf["aszendent"], "")}\ufe0e</span><b>{e(t["aszendent"])}</b>'
+                         f'<span class="z">{e(namen.zeichen(kopf["aszendent"], lang))}</span><span class="h">&nbsp;</span></div>')
+    return f'<div class="pkarten">{"".join(karten)}</div>' if karten else ""
+
+
 def _punkte(n) -> str:
     try:
         n = int(n)
@@ -258,7 +283,7 @@ def jahr_html(daten: dict) -> str:
     if por.get("text"):
         absaetze = "".join("<p>" + e(x.strip()) + "</p>" for x in re.split(r"\n\s*\n", por["text"]) if x.strip())
         teile.append(f'''<section class="portrait"><p class="kicker">{e(t["portrait"])}</p><h2>{e(por.get("titel") or "")}</h2>
- {absaetze}</section>''')
+ {_planeten_karten(kopf, lang)}{absaetze}</section>''')
     teile.append(f'''<section class="{"neu" if por.get("text") else ""}"><p class="kicker">{e(t["kurz"])}</p><h2>{e(d.get("titel") or "")}</h2>
  <p class="lead">{e(d.get("einleitung") or "")}</p><div class="themen">{themen}</div>
  <div class="kasten gold"><h4>{ICON["stern"]}{e(t["sternstunden"])}</h4>{stern}</div>
@@ -269,7 +294,7 @@ def jahr_html(daten: dict) -> str:
                      f'<td>{_punkte((m.get("werte") or {}).get("liebe"))}</td><td>{_punkte((m.get("werte") or {}).get("arbeit"))}</td>'
                      f'<td>{_punkte((m.get("werte") or {}).get("energie"))}</td></tr>' for i, m in enumerate(monate[:12]))
     sp = t["spalte"]
-    teile.append(f'''<section class="neu"><p class="kicker">{e(t["blick"])}</p><h2>{e(t["monatweise"])}</h2>
+    teile.append(f'''<section class="tabelle"><p class="kicker">{e(t["blick"])}</p><h2>{e(t["monatweise"])}</h2>
  <table class="tab"><thead><tr>{"".join(f"<th>{e(x)}</th>" for x in sp)}</tr></thead><tbody>{zeilen}</tbody></table>
  <p class="klein" style="text-align:center;margin-top:4mm">{_punkte(3)} {e(t["legende"].replace("●●●", "").strip())}</p></section>''')
     for i, m in enumerate(monate[:12]):

@@ -101,7 +101,9 @@ def kopf(person_row: dict, natal: dict) -> dict:
     return {"name": person_row.get("name") or "", "geburtsdatum": str(person_row.get("birth_date") or "")[:10],
             "geburtszeit": str(person_row.get("birth_time") or "")[:5] if zeit else "",
             "geburtsort": person_row.get("birthplace") or "",
-            "sonne": b3["sun"]["sign"], "mond": b3["moon"]["sign"], "aszendent": b3["ascendant"]["sign"] if zeit else ""}
+            "sonne": b3["sun"]["sign"], "mond": b3["moon"]["sign"], "aszendent": b3["ascendant"]["sign"] if zeit else "",
+            "planeten": [{"name": p["name"], "sign": p["sign"], "house": p.get("house") if zeit else None}
+                         for p in natal.get("points") or [] if p.get("name") in ("Sun", "Moon", "Venus", "Mars")]}
 
 
 async def _lauf(key: tuple, owner_id: str, person_id: str, jahr: int, lang: str, test_row: dict | None = None) -> None:
