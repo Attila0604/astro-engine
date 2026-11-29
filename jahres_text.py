@@ -6,7 +6,8 @@ jahres_text.py -- Text des Jahreshoroskops (zwei Claude-Aufrufe).
    die Daten (Datum, Zeichen, Planet), die Logik und die Sprache -- und gibt dasselbe JSON verbessert zurueck.
 Danach letzte Sicherung: keine deutschen Zeichen-/Planetennamen in en/hu/it.
 
-Railway: JAHR_MODEL (Standard claude-opus-5-5), JAHR_EFFORT / JAHR_EFFORT_REDAKTION (Standard medium).
+Railway: JAHR_MODEL (Standard = ANALYSIS_MODEL wie die Tiefen-Analyse), JAHR_EFFORT / JAHR_EFFORT_REDAKTION (Standard low,
+wie die Analyse) -- Wunsch Attila 29.11.: aehnlicher Tokenverbrauch wie die grosse Analyse.
 Die Endredaktion liefert nur eine Korrekturliste (alt -> neu) statt alles neu -- das spart Minuten.
 """
 from __future__ import annotations
@@ -16,11 +17,19 @@ import os
 import time
 
 import namen
-from agents import _get_client, norm_lang, with_lang
+from agents import ANALYSIS_MODEL, _get_client, norm_lang, with_lang
 
-MODEL = os.environ.get("JAHR_MODEL", "claude-opus-5-5")
-EFFORT = os.environ.get("JAHR_EFFORT", "medium")
-EFFORT_REDAKTION = os.environ.get("JAHR_EFFORT_REDAKTION", "medium")
+MODEL = os.environ.get("JAHR_MODEL") or ANALYSIS_MODEL
+EFFORT = os.environ.get("JAHR_EFFORT", "low")
+EFFORT_REDAKTION = os.environ.get("JAHR_EFFORT_REDAKTION", "low")
+# Preise je 1 Mio. Tokens (Eingabe, Ausgabe) -- nur fuers Protokoll
+PREISE = {"claude-sonnet-5-5": (2.0, 10.0), "claude-opus-5-5": (4.0, 20.0), "claude-haiku-5-5": (0.1, 0.5)}
+VERBRAUCH = {"ein": 0, "aus": 0}          # zaehlt alle Aufrufe; jahres_jobs setzt vor jedem Lauf zurueck
+
+
+def kosten(verbrauch: dict) -> float:
+    ein, aus = PREISE.get(MODEL, (4.0, 20.0))
+    return round((verbrauch["ein"] * ein + verbrauch["aus"] * aus) / 1_000_000, 3)
 SPRACHE = {"de": "German", "en": "English", "hu": "Hungarian", "it": "Italian"}
 
 _EINTRAG = {"type": "object", "properties": {"titel": {"type": "string"}, "text": {"type": "string"}},
@@ -138,6 +147,10 @@ async def _json(system: str, nutzer: str, max_tokens: int = 32000, schema: dict 
     async with _get_client().messages.stream(model=MODEL, max_tokens=max_tokens, system=system,
                                              messages=[{"role": "user", "content": nutzer}], **kw) as stream:
         antwort = await stream.get_final_message()
+    u = getattr(antwort, "usage", None)
+    if u:
+        VERBRAUCH["ein"] += int(getattr(u, "input_tokens", 0) or 0)
+        VERBRAUCH["aus"] += int(getattr(u, "output_tokens", 0) or 0)
     if antwort.stop_reason == "refusal":
         raise RuntimeError("Claude hat abgelehnt")
     if antwort.stop_reason == "max_tokens":

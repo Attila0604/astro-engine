@@ -698,9 +698,7 @@ def public_jahr_status():
 
 @app.post("/public/jahr-test")
 async def public_jahr_test(lang: Optional[str] = None):
-    """Probelauf mit der erfundenen Muster-Person (hoechstens LIMIT_JAHR_TEST pro Tag)."""
-    if not _jahr_aktiv():
-        return {"ok": False, "error": "aus"}
+    """Probelauf mit der erfundenen Muster-Person (hoechstens LIMIT_JAHR_TEST pro Tag, auch wenn das Jahreshoroskop aus ist)."""
     return {"ok": True, "data": jahres_jobs.test_starten(norm_lang(lang))}
 
 
