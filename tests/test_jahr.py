@@ -36,6 +36,10 @@ def test_himmel_2027_stimmt(natal):
     assert neu[0]["datum"] == date(2027, 1, 7) and neu[0]["zeichen"] == "Cap" and len(f["mondphasen"]) == 25
     assert any(t["planet"] == "Jupiter" and t["ziel"] == "sun" and t["aspekt"] == "trine" for t in f["transite"])
     assert any(b["ziel"] == "ascendant" and b.get("typ") == "ringfoermig" for b in f["beruehrt"])
+    # Gutachten 29.11.: Pluto im Quadrat zum Geburts-Pluto, Uranus auf dem IC, keine doppelte MC-Opposition
+    assert any(t["planet"] == "Pluto" and t["ziel"] == "pluto" and t["aspekt"] == "square" for t in f["transite"])
+    assert any(t["planet"] == "Uranus" and t["ziel"] == "imum_coeli" for t in f["transite"])
+    assert not any(t["ziel"] == "medium_coeli" and t["aspekt"] == "opposition" for t in f["transite"])
     text = jahr.als_text(natal, f, "hu")
     assert "Vízöntő" in text and "Jupiter" in text and "Wassermann" not in text and "2027-08-02" in text
 

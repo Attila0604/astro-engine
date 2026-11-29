@@ -26,7 +26,9 @@ LANGSAM = ["Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"]
 # Orbis je transitierendem Planeten (Grad): eng genug, dass es wirklich "dran" ist
 ORBIS = {"Jupiter": 1.5, "Saturn": 1.5, "Uranus": 1.0, "Neptune": 1.0, "Pluto": 1.0}
 ASPEKTE = {0: "conjunction", 60: "sextile", 90: "square", 120: "trine", 180: "opposition"}
-NATAL_ZIELE = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "ascendant", "medium_coeli"]
+NATAL_ZIELE = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto",
+               "ascendant", "medium_coeli"]
+ACHSEN = ("ascendant", "medium_coeli", "descendant", "imum_coeli")
 RUECKLAEUFIG = ["Mercury", "Venus", "Mars", "Jupiter", "Saturn"]
 
 
@@ -77,7 +79,20 @@ def natal_punkte(natal: dict) -> dict[str, float]:
         b3 = (natal.get("big_three") or {}).get("ascendant")
         if b3 and "ascendant" not in out:
             out["ascendant"] = float(b3["abs_pos"])
+        if "ascendant" in out:
+            out["descendant"] = (out["ascendant"] + 180) % 360      # Partnerschaft
+        if "medium_coeli" in out:
+            out["imum_coeli"] = (out["medium_coeli"] + 180) % 360   # Zuhause, Familie, Wurzeln
     return out
+
+
+def _zaehlt(ziel: str, art: str) -> bool:
+    """Achsen: Opposition zu AC/MC ist die Begegnung mit DC/IC (wird dort gezaehlt); DC/IC nur als Begegnung."""
+    if ziel in ("descendant", "imum_coeli"):
+        return art == "conjunction"
+    if ziel in ("ascendant", "medium_coeli"):
+        return art != "opposition"
+    return True
 
 
 def transite(jahr: int, punkte: dict[str, float]) -> list[dict]:
@@ -88,6 +103,8 @@ def transite(jahr: int, punkte: dict[str, float]) -> list[dict]:
         lons = [laenge(_jd(d), pl)[0] for d in tage]
         for ziel, nl in punkte.items():
             for winkel, art in ASPEKTE.items():
+                if not _zaehlt(ziel, art):
+                    continue
                 lauf = None
                 for d, lon in zip(tage, lons):
                     orb = abs(_abstand(lon, nl) - winkel)
@@ -247,6 +264,18 @@ def berechne(natal: dict, jahr: int) -> dict:
 # Text fuer Claude (Namen in der Zielsprache, Beschriftung englisch = fuer alle Sprachen gleich)
 # ---------------------------------------------------------------------------
 _ZIEL_NAMEN = {"ascendant": "Ascendant", "medium_coeli": "Medium_Coeli"}
+# Was ein Geburtspunkt im Leben bedeutet (damit der Text nicht "der Jupiter den Jupiter" sagt)
+BEDEUTUNG = {"sun": "core self, vitality, recognition", "moon": "feelings, needs, home, family",
+             "mercury": "thinking, talks, contracts", "venus": "love, beauty, pleasure, money for joy",
+             "mars": "drive, courage, conflicts", "jupiter": "sense of luck, growth, optimism",
+             "saturn": "sense of duty, structure, maturity", "uranus": "need for freedom, sudden change",
+             "neptune": "dreams, intuition, ideals", "pluto": "deep inner power, transformation", "ascendant": "self-image, how you come across",
+             "medium_coeli": "career and calling", "descendant": "partnerships, close relationships",
+             "imum_coeli": "home, family, roots (possible move or change at home)"}
+HAUS = {1: "self, appearance", 2: "money, values", 3: "communication, siblings, short trips", 4: "home, family",
+        5: "love affairs, joy, creativity, children", 6: "daily work, health routines", 7: "partnership, marriage, "
+        "close cooperation", 8: "shared money, intimacy, deep change", 9: "travel, studies, beliefs",
+        10: "career, reputation", 11: "friends, networks, hopes", 12: "retreat, inner life, rest"}
 _FINSTERNIS = {"total": "total", "ringfoermig": "annular", "hybrid": "hybrid", "partiell": "partial",
                "halbschatten": "penumbral"}
 
@@ -259,6 +288,23 @@ _WIE = {"conjunction": "meets (strong, intensifying)", "sextile": "supports gent
 
 def _p(key: str, lang: str) -> str:
     return namen.planet(_ZIEL_NAMEN.get(key, key[:1].upper() + key[1:]), lang)
+
+
+def _ziel(key: str, lang: str) -> str:
+    """Geburtspunkt mit Bedeutung, z. B. 'natal Jupiter (= sense of luck, growth, optimism)'."""
+    name = {"medium_coeli": "MC", "descendant": "Descendant", "imum_coeli": "IC"}.get(key) or _p(key, lang)
+    return f"natal {name} (= {BEDEUTUNG.get(key, '')})"
+
+
+_GROSS = {"Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto", "Ascendant",
+          "Medium_Coeli"}
+
+
+def geburts_aspekte(natal: dict, n: int = 6) -> list[dict]:
+    """Die engsten Hauptaspekte des Geburtshoroskops (ohne Mondknoten/Lilith)."""
+    out = [a for a in natal.get("aspects") or [] if a.get("p1") in _GROSS and a.get("p2") in _GROSS
+           and a.get("type") in ("conjunction", "opposition", "square", "trine", "sextile") and float(a.get("orb") or 9) <= 3]
+    return out[:n]
 
 
 def _z(key: str, lang: str) -> str:
@@ -275,6 +321,14 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
     zeilen.append(f"Birth chart: {_p('sun', lang)} in {_z(b3['sun']['sign'], lang)}, {_p('moon', lang)} in "
                   f"{_z(b3['moon']['sign'], lang)}" + (f", {_p('ascendant', lang)} in {_z(b3['ascendant']['sign'], lang)}"
                                                        if fakten["zeit_bekannt"] else " (birth time unknown: no ascendant, no houses)") + ".")
+    for key, punkt in (("sun", b3["sun"]), ("moon", b3["moon"])):
+        if fakten["zeit_bekannt"] and punkt.get("house"):
+            zeilen.append(f"Natal {_p(key, lang)} in house {punkt['house']} ({HAUS.get(punkt['house'], '')}).")
+    asp = geburts_aspekte(natal)
+    if asp:
+        zeilen.append("Tightest aspects in the birth chart (use them to make the text personal): " + "; ".join(
+            f"{_p(a['p1'].lower(), lang) if a['p1'] in _GROSS else a['p1']} {_WIE[a['type']].split(' (')[0]} "
+            f"{_p(a['p2'].lower(), lang)} (orb {a['orb']}°)" for a in asp) + ".")
     weitere = [p for p in natal.get("points") or [] if str(p.get("name")).lower() in ("mercury", "venus", "mars", "jupiter", "saturn")]
     if weitere:
         zeilen.append("Other natal planets: " + ", ".join(f"{_p(str(p['name']).lower(), lang)} in {_z(p['sign'], lang)}"
@@ -282,9 +336,10 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
                                                           for p in weitere) + ".")
     zeilen.append("\nTRANSITS of the slow planets to the birth chart (period; exact = strongest day):")
     for t in fakten["transite"]:
-        ziel = _p(t["ziel"], lang) if t["ziel"] != "medium_coeli" else "career point (MC)"
         zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): {_p(t['planet'].lower(), lang)} "
-                      f"{_WIE[t['aspekt']]} the natal {ziel}")
+                      f"{_WIE[t['aspekt']]} the {_ziel(t['ziel'], lang)}"
+                      + (" – a major turning point of midlife" if t["planet"] in ("Pluto", "Neptune", "Uranus")
+                         and t["ziel"] == t["planet"].lower() and t["aspekt"] in ("square", "opposition") else ""))
     if not fakten["transite"]:
         zeilen.append("- (none within a tight orb – a calmer year)")
     zeilen.append("\nSIGN CHANGES:")
@@ -296,7 +351,7 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
     zeilen.append("\nECLIPSES:")
     for f in fakten["finsternisse"]:
         zeilen.append(f"- {_d(f['datum'])}: {_FINSTERNIS[f['typ']]} {'solar' if f['art'] == 'sonne' else 'lunar'} eclipse in "
-                      f"{_z(f['zeichen'], lang)}")
+                      f"{_z(f['zeichen'], lang)}" + (" (subtle)" if f["typ"] == "halbschatten" else ""))
     zeilen.append("\nNEW AND FULL MOONS:")
     for p in fakten["mondphasen"]:
         zeilen.append(f"- {_d(p['datum'])}: {'new moon' if p['art'] == 'neu' else 'full moon'} in {_z(p['zeichen'], lang)}")
@@ -305,14 +360,16 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
         for b in fakten["beruehrt"]:
             was = (f"{_FINSTERNIS[b['typ']]} {'solar' if b['art'] == 'sonne' else 'lunar'} eclipse" if "typ" in b
                    else ("new moon" if b["art"] == "neu" else "full moon"))
-            ziel = _p(b["ziel"], lang) if b["ziel"] != "medium_coeli" else "career point (MC)"
-            zeilen.append(f"- {_d(b['datum'])}: {was} in {_z(b['zeichen'], lang)} close to natal {ziel}")
+            zeilen.append(f"- {_d(b['datum'])}: {was} in {_z(b['zeichen'], lang)} close to the {_ziel(b['ziel'], lang)}")
+    if fakten["zeit_bekannt"]:
+        zeilen.append("\nHouses are Placidus houses of THIS birth chart: interpret a planet by its house topic, not only by its sign.")
     zeilen.append("\nMONTH BY MONTH (position on the 15th):")
     for m in fakten["monate"]:
         teile = []
         for pl in ("Venus", "Mars", "Jupiter", "Saturn"):
             e = m[pl]
-            teile.append(f"{_p(pl.lower(), lang)} in {_z(e['zeichen'], lang)}" + (f" (house {e['haus']})" if e["haus"] else ""))
+            teile.append(f"{_p(pl.lower(), lang)} in {_z(e['zeichen'], lang)}"
+                         + (f" (house {e['haus']}: {HAUS.get(e['haus'], '')})" if e["haus"] else ""))
         zeilen.append(f"- month {m['monat']:02d}: " + ", ".join(teile))
     return "\n".join(zeilen)
 

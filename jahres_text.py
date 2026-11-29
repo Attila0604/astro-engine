@@ -42,14 +42,14 @@ _WERTE = {"type": "object", "properties": {k: {"type": "integer", "enum": [1, 2,
           "required": ["liebe", "arbeit", "energie"], "additionalProperties": False}
 _MONAT = {"type": "object", "properties": {
     "wort": {"type": "string"}, "himmel": {"type": "string"}, "liebe": {"type": "string"}, "arbeit": {"type": "string"},
-    "tipp": {"type": "string"}, "tag": {"type": "string"}, "werte": _WERTE},
-    "required": ["wort", "himmel", "liebe", "arbeit", "tipp", "tag", "werte"], "additionalProperties": False}
+    "tipp": {"type": "string"}, "tag": {"type": "string"}, "bezug": {"type": "string"}, "werte": _WERTE},
+    "required": ["wort", "himmel", "bezug", "liebe", "arbeit", "tipp", "tag", "werte"], "additionalProperties": False}
 SCHEMA = {"type": "object", "properties": {
-    "titel": {"type": "string"}, "einleitung": {"type": "string"},
+    "titel": {"type": "string"}, "einleitung": {"type": "string"}, "portrait": _EINTRAG,
     "themen": {"type": "array", "items": _EINTRAG}, "sternstunden": {"type": "array", "items": _ZEIT},
     "langsam": {"type": "array", "items": _ZEIT}, "langsam_hinweis": {"type": "string"},
     "monate": {"type": "array", "items": _MONAT}, "schluss_titel": {"type": "string"}, "schluss": {"type": "string"}},
-    "required": ["titel", "einleitung", "themen", "sternstunden", "langsam", "langsam_hinweis", "monate",
+    "required": ["titel", "einleitung", "portrait", "themen", "sternstunden", "langsam", "langsam_hinweis", "monate",
                  "schluss_titel", "schluss"], "additionalProperties": False}
 
 
@@ -81,18 +81,32 @@ WHAT MATTERS MOST, in this order (if two rules conflict, the higher one wins):
 STRUCTURE (JSON):
 - "titel": the theme of the year, max. 8 words (e.g. "The year of connection and fulfilment").
 - "einleitung": 2–3 sentences: the big picture of the year.
+- "portrait": "Your chart in brief": "titel" max. 6 words, "text" 5–7 sentences: what THIS person's Sun sign, Moon sign
+  and Ascendant mean together, plus the tightest birth-chart aspect (e.g. Sun meeting Jupiter), in everyday words –
+  and one sentence on how this colours the year ahead. This is the most personal part: no sentence that fits everyone.
 - "themen": exactly 3 big themes: "titel" max. 4 words, "text" 2–3 sentences naming the real planet and period.
 - "sternstunden": 3–5 best moments: "wann" = a date or period in natural {s} form (e.g. a day and month name),
   "text" max. 14 words.
 - "langsam": 2–5 times to slow down (retrograde Mercury, Mars, tense contacts): "wann" like above, "text" max.
   14 words or empty if a shared hint follows; "langsam_hinweis": one sentence of advice for these times (may be "").
 - "monate": exactly 12, January to December. "wort": the word of the month (1–2 words). "himmel": 1–2 sentences,
-  what happens in the sky this month for THIS person, in everyday words, with dates from the data. "liebe",
-  "arbeit" (work and money): 1–2 sentences each. "tipp": one concrete thing to do. "tag": the key day of the month
+  what happens in the sky this month for THIS person, in everyday words, with dates from the data; mention EVERY
+  eclipse of that month (also the subtle ones). "bezug": exactly one sentence that ties the month to the birth chart
+  (e.g. "Because your Moon is in Libra, you feel this tension most in your relationships."). "liebe", "arbeit" (work
+  and money): 2 sentences each, specific to this month's sky and this chart – never advice that fits anyone. "tipp": one concrete thing to do. "tag": the key day of the month
   from the data, "date – short reason" (max. 8 words). "werte": 1–3 for love, work, energy (3 = especially
-  favourable), honest: not every month is 3/3/3.
+  favourable), honest: not every month is 3/3/3. A month with both good and tense influences shows both sides in the
+  text and gets at most 2 where the tension lies ("tailwind, but not everything is easy yet").
+- Big life themes from the data must not be missing: a turning point of midlife (outer planet to its own natal
+  place), a planet meeting the IC (home, family, a move) or the Descendant (partnership), and every eclipse.
+- Planets in the transits are named with their meaning, never as a riddle ("Jupiter meets your Jupiter" is not
+  understandable): e.g. "Jupiter strengthens your natural optimism", "Saturn tests your sense of duty".
+- Vary the verbs: never use the same verb for a planet effect more than 3 times in the whole text. Alternatives:
+  supports, strengthens, favours, opens doors, brings tailwind / tests, challenges, slows down, puts pressure on,
+  brings tension, asks for patience (in the target language, natural).
 - "schluss_titel" max. 6 words, "schluss" 2 sentences: a warm send-off into the year.
-Write all dates in the natural {s} way, never ISO format. Month names are shown by the app – do not repeat them
+Write all dates in the natural {s} way, never ISO format. Month names in the middle of a sentence follow the
+grammar of the language (Hungarian and Italian: lowercase, e.g. "március 5. körül", "il 5 marzo"). Month names are shown by the app – do not repeat them
 at the start of "himmel"."""
 
 
@@ -120,7 +134,7 @@ KORREKTUR_SCHEMA = {"type": "object", "properties": {"korrekturen": {"type": "ar
     "required": ["alt", "neu"], "additionalProperties": False}}}, "required": ["korrekturen"], "additionalProperties": False}
 
 
-_SATZANFANG = _re.compile(r"(^|[.!?…]\s+)([a-záéíóöőúüűàèìòù])")
+_SATZANFANG = _re.compile(r"((?<!\d)[.!?…]\s+)([a-záéíóöőúüűàèìòù])")
 
 
 def satzanfang_gross(text: str) -> str:
@@ -176,7 +190,8 @@ _FACHWORT = _re.compile(r"\b(kvadrát\w*|négyszög\w*|trigon\w*|szextil\w*|oppo
                         r"square\w*|trines?|sextiles?|opposition|conjunction\w*|transit\w*|"
                         r"quadrat\w*|sextil\w*|konjunktion|aspekt\w*|quadratur\w*|trigono|sestil\w*|"
                         r"opposizion\w*|congiunzion\w*)\b", _re.IGNORECASE)
-_HU_HINWEIS = ("\nHungarian specifics: zodiac signs with a suffix take the article: \"a Bakban\", \"az Oroszlánban\", "
+_HU_HINWEIS = ("\nHungarian specifics: month names are lowercase inside a sentence (\"március 5. körül\", "
+               "\"november 25. és 29. között\"); every sentence needs its verb; zodiac signs with a suffix take the article: \"a Bakban\", \"az Oroszlánban\", "
                "\"a Halakban\" (never \"Bakban\" alone); planets too: \"a Jupiter\", \"a Szaturnusz\". Possessive endings "
                "must be correct (\"a Merkúrodat\", \"a Holdaddal\"). No \"MC\": say \"a hivatásod\".")
 
@@ -218,11 +233,11 @@ async def schreibe(fakten_text: str, lang: str, fortschritt=None) -> dict:
 
     phase("schreiben")
     t0 = time.time()
-    entwurf = await _json(with_lang(_system_schreiben(lang), lang), fakten_text)
+    entwurf = await _json(with_lang(_system_schreiben(lang) + (_HU_HINWEIS if lang == 'hu' else ''), lang), fakten_text)
     print(f"[Jahr] Schreiben {lang}: {time.time() - t0:.0f} s", flush=True)
     fehler = pruefe(entwurf)
     if fehler:                                   # ein zweiter Versuch mit Hinweis
-        entwurf = await _json(with_lang(_system_schreiben(lang), lang),
+        entwurf = await _json(with_lang(_system_schreiben(lang) + (_HU_HINWEIS if lang == 'hu' else ''), lang),
                               fakten_text + "\n\nYour first draft had these problems, avoid them: " + "; ".join(fehler))
         if pruefe(entwurf):
             raise RuntimeError("Jahreshoroskop unvollstaendig: " + "; ".join(pruefe(entwurf)))

@@ -27,9 +27,9 @@ T = {
            "himmel": "Am Himmel", "liebe": "Liebe", "arbeit": "Arbeit & Geld", "tipp": "Für dich", "tag": "Besonderer Tag",
            "weg": "Für deinen Weg", "app": "Jeden Tag: Soraya",
            "app_text": "In der Soraya-App bekommst du jeden Tag dein persönliches Horoskop aus deinem eigenen Geburtshoroskop – und kannst den Sternen jederzeit Fragen stellen.",
-           "app_link": "Kostenlos bei Google Play · app.sorayaluxuryastroguide.com",
+           "app_link": "Kostenlos bei Google Play: „Soraya Astro“",
            "hinweis": "Dieses Horoskop wurde aus deinem Geburtshoroskop und dem Lauf der Planeten {jahr} berechnet. Es dient der Selbsterkenntnis und Unterhaltung und ersetzt keine medizinische, rechtliche oder finanzielle Beratung.",
-           "radix_titel": "Dein Geburtshoroskop", "radix_unter": "Persönliche Tiefen-Analyse", "planeten": "Deine Planeten",
+           "portrait": "Dein Horoskop in Kürze", "qr": "Scannen und gratis starten", "radix_titel": "Dein Geburtshoroskop", "radix_unter": "Persönliche Tiefen-Analyse", "planeten": "Deine Planeten",
            "spalte_pl": ["Planet", "Zeichen", "Haus"],
            "radix_hinweis": "Diese Deutung wurde aus deinem Geburtshoroskop berechnet. Sie dient der Selbsterkenntnis und Unterhaltung und ersetzt keine medizinische, rechtliche oder finanzielle Beratung.",
            "fuss": "Soraya · {was}"},
@@ -42,9 +42,9 @@ T = {
            "himmel": "In the sky", "liebe": "Love", "arbeit": "Work & money", "tipp": "For you", "tag": "Key day",
            "weg": "For your journey", "app": "Every day: Soraya",
            "app_text": "In the Soraya app you get your personal horoscope every day, calculated from your own birth chart – and you can ask the stars anything, any time.",
-           "app_link": "Free on Google Play · app.sorayaluxuryastroguide.com",
+           "app_link": "Free on Google Play: “Soraya Astro”",
            "hinweis": "This horoscope was calculated from your birth chart and the movement of the planets in {jahr}. It is meant for self-reflection and entertainment and does not replace medical, legal or financial advice.",
-           "radix_titel": "Your birth chart", "radix_unter": "Personal in-depth reading", "planeten": "Your planets",
+           "portrait": "Your chart in brief", "qr": "Scan to start for free", "radix_titel": "Your birth chart", "radix_unter": "Personal in-depth reading", "planeten": "Your planets",
            "spalte_pl": ["Planet", "Sign", "House"],
            "radix_hinweis": "This reading was calculated from your birth chart. It is meant for self-reflection and entertainment and does not replace medical, legal or financial advice.",
            "fuss": "Soraya · {was}"},
@@ -57,9 +57,9 @@ T = {
            "himmel": "Az égen", "liebe": "Szerelem", "arbeit": "Munka és pénz", "tipp": "Neked", "tag": "Kiemelt nap",
            "weg": "Útravaló", "app": "Minden napra: Soraya",
            "app_text": "A Soraya appban minden nap személyes horoszkópot kapsz a saját születési képletedből – és bármikor kérdezhetsz a csillagokról.",
-           "app_link": "Ingyenes a Google Playen · app.sorayaluxuryastroguide.com",
+           "app_link": "Ingyenes a Google Playen: „Soraya Astro”",
            "hinweis": "Ez a horoszkóp a születési képleted és a bolygók {jahr}-es járása alapján készült. Önismereti és szórakoztató célt szolgál, nem helyettesít orvosi, jogi vagy pénzügyi tanácsot.",
-           "radix_titel": "A születési horoszkópod", "radix_unter": "Személyes mélyelemzés", "planeten": "A bolygóid",
+           "portrait": "A horoszkópod röviden", "qr": "Olvasd be, és kezdd el ingyen", "radix_titel": "A születési horoszkópod", "radix_unter": "Személyes mélyelemzés", "planeten": "A bolygóid",
            "spalte_pl": ["Bolygó", "Jegy", "Ház"],
            "radix_hinweis": "Ez az elemzés a születési képleted alapján készült. Önismereti és szórakoztató célt szolgál, nem helyettesít orvosi, jogi vagy pénzügyi tanácsot.",
            "fuss": "Soraya · {was}"},
@@ -72,9 +72,9 @@ T = {
            "himmel": "Nel cielo", "liebe": "Amore", "arbeit": "Lavoro e denaro", "tipp": "Per te", "tag": "Giorno chiave",
            "weg": "Per il tuo cammino", "app": "Ogni giorno: Soraya",
            "app_text": "Nell'app Soraya ricevi ogni giorno il tuo oroscopo personale, calcolato dal tuo tema natale – e puoi fare domande alle stelle in qualsiasi momento.",
-           "app_link": "Gratis su Google Play · app.sorayaluxuryastroguide.com",
+           "app_link": "Gratis su Google Play: «Soraya Astro»",
            "hinweis": "Questo oroscopo è stato calcolato dal tuo tema natale e dal movimento dei pianeti nel {jahr}. Serve alla conoscenza di sé e all'intrattenimento e non sostituisce consigli medici, legali o finanziari.",
-           "radix_titel": "Il tuo tema natale", "radix_unter": "Analisi personale approfondita", "planeten": "I tuoi pianeti",
+           "portrait": "Il tuo tema in breve", "qr": "Inquadra e inizia gratis", "radix_titel": "Il tuo tema natale", "radix_unter": "Analisi personale approfondita", "planeten": "I tuoi pianeti",
            "spalte_pl": ["Pianeta", "Segno", "Casa"],
            "radix_hinweis": "Questa analisi è stata calcolata dal tuo tema natale. Serve alla conoscenza di sé e all'intrattenimento e non sostituisce consigli medici, legali o finanziari.",
            "fuss": "Soraya · {was}"},
@@ -105,6 +105,30 @@ def datum_text(iso: str, lang: str) -> str:
 
 e = html.escape
 
+ICON = {
+    "herz": '<svg class="ic" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" '
+            'fill="none" stroke="#e3c27e" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    "raute": '<svg class="ic" viewBox="0 0 24 24"><path d="M12 3l7 9-7 9-7-9z" fill="#e3c27e"/></svg>',
+    "stern": '<svg class="ic" viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" fill="#e3c27e"/></svg>',
+    "mond": '<svg class="ic" viewBox="0 0 24 24"><path d="M15 3a9 9 0 1 0 6 15A7.5 7.5 0 0 1 15 3z" fill="#e3c27e"/></svg>',
+}
+APP_LINK = "https://www.sorayaluxuryastroguide.com/?q=pdf"
+
+
+def qr_svg(link: str = APP_LINK) -> str:
+    """QR-Code zur App (dunkel auf hell, damit jede Kamera ihn liest)."""
+    import base64
+    import io
+    import segno
+    puffer = io.BytesIO()
+    segno.make(link, error="m").save(puffer, kind="svg", scale=4, border=2, dark="#1a0f3a", light="#ffffff")
+    return "data:image/svg+xml;base64," + base64.b64encode(puffer.getvalue()).decode()
+
+
+def _app_kasten(t: dict, stil: str = "") -> str:
+    return (f'<div class="kasten gold app"{stil}><img class="qr" src="{qr_svg()}" alt=""><h4>{e(t["app"])}</h4>'
+            f'<p>{e(t["app_text"])}</p><p class="link">{e(t["qr"])} · {e(t["app_link"])}</p></div>')
+
 
 def _css() -> str:
     f = ORDNER
@@ -121,7 +145,11 @@ def _css() -> str:
 @page titel{{margin:0;@bottom-left{{content:none}}@bottom-right{{content:none}}}}
 *{{box-sizing:border-box}}
 html{{string-set:fuss attr(data-fuss)}}
-body{{margin:0;font-family:Inter;color:#ece6f5;font-size:10.2pt;line-height:1.58}}
+body{{margin:0;font-family:Inter;color:#f4f0fa;font-size:10.4pt;line-height:1.6}}
+.ic{{width:3.2mm;height:3.2mm;vertical-align:-.5mm;margin-right:1.2mm}}
+.qr{{width:30mm;height:30mm;display:block;margin:0 auto 3mm;border-radius:2mm}}
+.bezug{{color:#f6e3b4;font-style:italic;margin:0 0 2.6mm;padding-left:4mm}}
+.portrait p{{font-size:11pt}}
 .rahmen{{position:fixed;top:-13mm;bottom:-15mm;left:-11mm;right:-11mm;border:.6pt solid rgba(227,194,126,.33);border-radius:3pt}}
 .verlauf{{position:fixed;top:-22mm;left:-20mm;width:210mm;height:150mm;
   background:radial-gradient(circle at 50% 0%,rgba(72,40,140,.5),rgba(18,10,42,0) 72%)}}
@@ -156,13 +184,13 @@ p{{margin:0 0 2.6mm}}
 .kasten h4{{font-size:14.5pt;color:#e3c27e;margin-bottom:3mm}}
 .zeile{{padding-left:3.5mm;border-left:1.2pt solid rgba(227,194,126,.35);margin-bottom:2.2mm;font-size:9.2pt}}
 .zeile b{{display:block;color:#fff;font-weight:600}}
-.klein{{font-size:8.5pt;color:#b6aacb}}
+.klein{{font-size:8.6pt;color:#d2c8e2}}
 table.tab{{width:100%;border-collapse:collapse}}
 .tab th{{font-family:Cinzel;font-weight:400;font-size:7pt;letter-spacing:.18em;color:#e3c27e;text-transform:uppercase;text-align:left;padding:0 2mm 2.6mm;border-bottom:.6pt solid rgba(227,194,126,.35)}}
 .tab td{{padding:3.2mm 2mm;border-bottom:.5pt solid rgba(255,255,255,.08)}}
 .tab .mn{{font-family:Corm;font-size:13.5pt;color:#fff}}
-.tab .mk{{color:#b6aacb}}
-.p{{display:inline-block;width:2.5mm;height:2.5mm;border-radius:50%;border:.7pt solid #a47b35;margin-right:1.5mm}}
+.tab .mk{{color:#d9cfe8}}
+.p{{display:inline-block;width:2.5mm;height:2.5mm;border-radius:50%;border:.7pt solid rgba(255,255,255,.35);margin-right:1.5mm}}
 .p.an{{background:#e8c98a;border-color:#e8c98a}}
 .ho{{break-inside:avoid;margin-bottom:8mm}}
 .hk{{display:flex;align-items:flex-end;margin-bottom:3mm}}
@@ -175,13 +203,13 @@ table.tab{{width:100%;border-collapse:collapse}}
 .sor .lab{{width:36mm;flex:none;padding-top:.7mm}}
 .sor p{{margin:0}}
 .sor.tipp p{{color:#fff3d6}}
-.nap{{font-size:8.6pt;color:#b6aacb;margin-top:2.4mm}}
+.nap{{font-size:8.8pt;color:#d2c8e2;margin-top:2.4mm}}
 .nap b{{color:#e3c27e;font-weight:500}}
 .schluss{{text-align:center;padding-top:22mm;break-before:page}}
 .schluss img{{width:24mm;margin-bottom:7mm}}
 .app{{width:125mm;margin:6mm auto 10mm;text-align:center}}
-.app .link{{font-family:Cinzel;font-size:7.2pt;letter-spacing:.12em;color:#e3c27e;margin-top:3mm}}
-.hinweis{{width:130mm;margin:28mm auto 0;font-size:8.2pt;color:#9d91b5}}
+.app .link{{font-size:9pt;color:#e3c27e;margin-top:3mm}}
+.hinweis{{width:130mm;margin:16mm auto 0;font-size:8.2pt;color:#c4b9d6}}
 .lesen h3{{font-size:19pt;color:#e3c27e;margin:7mm 0 3mm;break-after:avoid}}
 .lesen p{{text-align:left}}
 """
@@ -226,10 +254,15 @@ def jahr_html(daten: dict) -> str:
                      for i, x in enumerate(d.get("themen") or [], 1))
     stern = "".join(f'<div class="zeile"><b>{e(x.get("wann", ""))}</b>{e(x.get("text", ""))}</div>' for x in d.get("sternstunden") or [])
     langsam = "".join(f'<div class="zeile"><b>{e(x.get("wann", ""))}</b>{e(x.get("text", ""))}</div>' for x in d.get("langsam") or [])
-    teile.append(f'''<section><p class="kicker">{e(t["kurz"])}</p><h2>{e(d.get("titel") or "")}</h2>
+    por = d.get("portrait") or {}
+    if por.get("text"):
+        absaetze = "".join("<p>" + e(x.strip()) + "</p>" for x in re.split(r"\n\s*\n", por["text"]) if x.strip())
+        teile.append(f'''<section class="portrait"><p class="kicker">{e(t["portrait"])}</p><h2>{e(por.get("titel") or "")}</h2>
+ {absaetze}</section>''')
+    teile.append(f'''<section class="{"neu" if por.get("text") else ""}"><p class="kicker">{e(t["kurz"])}</p><h2>{e(d.get("titel") or "")}</h2>
  <p class="lead">{e(d.get("einleitung") or "")}</p><div class="themen">{themen}</div>
- <div class="kasten gold"><h4>✦ {e(t["sternstunden"])}</h4>{stern}</div>
- <div class="kasten"><h4>☾ {e(t["langsam"])}</h4>{langsam}
+ <div class="kasten gold"><h4>{ICON["stern"]}{e(t["sternstunden"])}</h4>{stern}</div>
+ <div class="kasten"><h4>{ICON["mond"]}{e(t["langsam"])}</h4>{langsam}
  {f'<p class="klein">{e(d.get("langsam_hinweis"))}</p>' if d.get("langsam_hinweis") else ''}</div></section>''')
     monate = d.get("monate") or []
     zeilen = "".join(f'<tr><td class="mn">{e(t["monate"][i])}</td><td class="mk">{e(m.get("wort", ""))}</td>'
@@ -238,19 +271,20 @@ def jahr_html(daten: dict) -> str:
     sp = t["spalte"]
     teile.append(f'''<section class="neu"><p class="kicker">{e(t["blick"])}</p><h2>{e(t["monatweise"])}</h2>
  <table class="tab"><thead><tr>{"".join(f"<th>{e(x)}</th>" for x in sp)}</tr></thead><tbody>{zeilen}</tbody></table>
- <p class="klein" style="text-align:center;margin-top:4mm">{e(t["legende"])}</p></section>''')
+ <p class="klein" style="text-align:center;margin-top:4mm">{_punkte(3)} {e(t["legende"].replace("●●●", "").strip())}</p></section>''')
     for i, m in enumerate(monate[:12]):
         neu = ' neu' if i == 0 else ''
         teile.append(f'''<section class="ho{neu}"><div class="hk"><span class="nr">{i + 1:02d}</span><div><h3>{e(t["monate"][i])}</h3>
  <p class="kw">{e(m.get("wort", ""))}</p></div></div>
  <div class="eg"><span class="lab">{e(t["himmel"])}</span>{e(m.get("himmel", ""))}</div>
- <div class="sor"><span class="lab">♡ {e(t["liebe"])}</span><p>{e(m.get("liebe", ""))}</p></div>
- <div class="sor"><span class="lab">◆ {e(t["arbeit"])}</span><p>{e(m.get("arbeit", ""))}</p></div>
- <div class="sor tipp"><span class="lab">✦ {e(t["tipp"])}</span><p>{e(m.get("tipp", ""))}</p></div>
+ {f'<p class="bezug">{e(m.get("bezug"))}</p>' if m.get("bezug") else ''}
+ <div class="sor"><span class="lab">{ICON["herz"]}{e(t["liebe"])}</span><p>{e(m.get("liebe", ""))}</p></div>
+ <div class="sor"><span class="lab">{ICON["raute"]}{e(t["arbeit"])}</span><p>{e(m.get("arbeit", ""))}</p></div>
+ <div class="sor tipp"><span class="lab">{ICON["stern"]}{e(t["tipp"])}</span><p>{e(m.get("tipp", ""))}</p></div>
  <p class="nap">{e(t["tag"])}: <b>{e(m.get("tag", ""))}</b></p></section>''')
     teile.append(f'''<section class="schluss"><img src="file://{ORDNER}/logo.png"><p class="kicker">{e(t["weg"])}</p>
  <h2>{e(d.get("schluss_titel") or "")}</h2><p class="lead">{e(d.get("schluss") or "")}</p>
- <div class="kasten gold app"><h4>{e(t["app"])}</h4><p>{e(t["app_text"])}</p><p class="link">{e(t["app_link"])}</p></div>
+ {_app_kasten(t)}
  <p class="hinweis">{e(t["hinweis"].format(jahr=jahr))}</p></section>''')
     fuss = t["fuss"].format(was=f'{t["jahr_titel"]} {jahr}')
     return (f'<!doctype html><html lang="{lang}" data-fuss="{e(fuss)}"><head><meta charset="utf-8"><style>{_css()}</style>'
@@ -288,7 +322,7 @@ def radix_html(kopf: dict, reading: str, planeten: list[dict], lang: str) -> str
              f'<section class="lesen">{_absaetze(reading)}</section>',
              f'''<section class="neu"><p class="kicker">{e(t["radix_titel"])}</p><h2>{e(t["planeten"])}</h2>
  <table class="tab"><thead><tr>{"".join(f"<th>{e(x)}</th>" for x in sp)}</tr></thead><tbody>{zeilen}</tbody></table>
- <div class="kasten gold app" style="margin-top:14mm"><h4>{e(t["app"])}</h4><p>{e(t["app_text"])}</p><p class="link">{e(t["app_link"])}</p></div>
+ {_app_kasten(t, ' style="margin-top:12mm"')}
  <p class="hinweis" style="margin-top:10mm;text-align:center">{e(t["radix_hinweis"])}</p></section>''']
     return (f'<!doctype html><html lang="{lang}" data-fuss="{e(fuss)}"><head><meta charset="utf-8"><style>{_css()}</style>'
             f'</head><body>{"".join(teile)}</body></html>')
