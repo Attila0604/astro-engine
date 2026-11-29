@@ -122,10 +122,10 @@ async def _lauf(key: tuple, owner_id: str, person_id: str, jahr: int, lang: str,
         row = {"ok": True, "data": test_row} if test_row else get_person(owner_id, person_id)
         if not row["ok"] or not row.get("data"):
             raise RuntimeError(row.get("error") or "Profil nicht gefunden.")
-        natal, _fakten, text = await asyncio.to_thread(erstelle_daten, row["data"], jahr, lang)
+        natal, fakten, text = await asyncio.to_thread(erstelle_daten, row["data"], jahr, lang)
         phase("himmel")
         jahres_text.VERBRAUCH.update(ein=0, aus=0)
-        inhalt = await jahres_text.schreibe(text, lang, fortschritt=phase)
+        inhalt = jahr_mod.begrenze_werte(await jahres_text.schreibe(text, lang, fortschritt=phase), fakten)
         eintrag["tokens"] = {**jahres_text.VERBRAUCH, "modell": jahres_text.MODEL,
                              "kosten_usd": jahres_text.kosten(jahres_text.VERBRAUCH)}
         phase("speichern")
