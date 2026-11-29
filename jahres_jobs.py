@@ -172,7 +172,7 @@ TEST_PERSON = {"id": "muster", "name": "Anna", "birth_date": "1985-01-14", "birt
                "birthplace": "Budapest", "lat": 47.4979, "lng": 19.0402, "tz_str": "Europe/Budapest"}
 
 
-def test_starten(lang: str) -> dict:
+def test_starten(lang: str, person: dict | None = None) -> dict:
     """Probelauf mit der erfundenen Muster-Person (nichts wird gespeichert), gedeckelt ueber LIMIT_JAHR_TEST."""
     key = ("test", "muster", standard_jahr(), lang)
     laufend = _JOBS.get(key)
@@ -180,7 +180,7 @@ def test_starten(lang: str) -> dict:
         return stand("test", "muster", standard_jahr(), lang)
     limits.reserve("test", "jahr_test")
     _JOBS[key] = {"status": "laeuft", "phase": "chart", "start": time.time()}
-    task = asyncio.get_running_loop().create_task(_lauf(key, "test", "muster", standard_jahr(), lang, test_row=TEST_PERSON))
+    task = asyncio.get_running_loop().create_task(_lauf(key, "test", "muster", standard_jahr(), lang, test_row=person or TEST_PERSON))
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
     return stand("test", "muster", standard_jahr(), lang)

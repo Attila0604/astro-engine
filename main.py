@@ -697,9 +697,16 @@ def public_jahr_status():
 
 
 @app.post("/public/jahr-test")
-async def public_jahr_test(lang: Optional[str] = None):
-    """Probelauf mit der erfundenen Muster-Person (hoechstens LIMIT_JAHR_TEST pro Tag, auch wenn das Jahreshoroskop aus ist)."""
-    return {"ok": True, "data": jahres_jobs.test_starten(norm_lang(lang))}
+async def public_jahr_test(lang: Optional[str] = None, name: Optional[str] = None, geburt: Optional[str] = None,
+                           zeit: Optional[str] = None, ort: Optional[str] = None, lat: Optional[float] = None,
+                           lng: Optional[float] = None):
+    """Probelauf mit einer erfundenen Person (Standard: Muster-Anna; hoechstens LIMIT_JAHR_TEST pro Tag)."""
+    person = None
+    if geburt and lat is not None and lng is not None:
+        person = {**jahres_jobs.TEST_PERSON, "name": (name or "Test")[:40], "birth_date": geburt[:10],
+                  "birth_time": (zeit + ":00") if zeit else None, "time_known": bool(zeit), "birthplace": (ort or "")[:60],
+                  "lat": lat, "lng": lng, "tz_str": None}
+    return {"ok": True, "data": jahres_jobs.test_starten(norm_lang(lang), person)}
 
 
 @app.get("/public/jahr-test")
