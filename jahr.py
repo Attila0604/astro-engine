@@ -227,6 +227,113 @@ def haus_von(lon: float, natal: dict) -> int | None:
     return None
 
 
+PERSOENLICH = ("sun", "moon", "mercury", "venus", "mars")
+_GEWICHT = {"Saturn": 3, "Pluto": 3, "Neptune": 2, "Uranus": 2}
+
+
+def harte_phasen(fakten: dict) -> list[dict]:
+    """Harte persoenliche Phasen nach Staerke: Saturn/Pluto vor Neptun/Uranus, Begegnung auf Sonne/Mond/Merkur/Venus/Mars
+    zaehlt so hart wie Quadrat/Opposition, Sonne und Mond zuerst."""
+    out = []
+    for t in fakten["transite"]:
+        if t["planet"] not in _GEWICHT or t["ziel"] == t["planet"].lower():
+            continue
+        hart = t["aspekt"] in ("square", "opposition") or (t["aspekt"] == "conjunction" and t["ziel"] in PERSOENLICH)
+        if not hart or t["ziel"] not in PERSOENLICH + ("jupiter", "ascendant", "medium_coeli", "imum_coeli", "descendant"):
+            continue
+        gewicht = _GEWICHT[t["planet"]] + (2 if t["ziel"] in ("sun", "moon") else 1 if t["ziel"] in PERSOENLICH else 0) \
+            + (1 if t["aspekt"] == "conjunction" else 0)
+        out.append({**t, "gewicht": gewicht})
+    out.sort(key=lambda t: (-t["gewicht"], t["von"]))
+    return out
+
+
+def _rand(t: dict, jahr: int) -> str:
+    """Ein Transit, der am Jahresrand abgeschnitten ist, ist dort noch nicht (oder nicht mehr) exakt."""
+    if t["exakt"] == date(jahr, 12, 31) and t["bis"] == date(jahr, 12, 31):
+        return " (still approaching at year end – exact only next year: say 'comes closer', not 'reaches')"
+    if t["exakt"] == date(jahr, 1, 1) and t["von"] == date(jahr, 1, 1):
+        return " (already separating – it was exact in the previous year)"
+    return ""
+
+
+def _min_abstand(planet: str, ziel: float, winkel: float, von: date, bis: date) -> float:
+    d, best = von, 999.0
+    while d <= bis:
+        best = min(best, abs(_abstand(laenge(_jd(d), planet)[0], ziel) - winkel))
+        d += timedelta(days=5)
+    return best
+
+
+def lebensphase(natal: dict, jahr: int) -> list[str]:
+    """Lebensphasen nur aus Alter UND echter Stellung (Gutachten 29.11.: 'Lebensmitte mit 31?')."""
+    try:
+        geburt = int(str((natal.get("meta") or {}).get("local_datetime") or "")[:4])
+    except ValueError:
+        return []
+    alter = jahr - geburt
+    nat = {str(p.get("name")): float(p["abs_pos"]) for p in natal.get("points") or []}
+    jan, dez = date(jahr, 1, 1), date(jahr, 12, 31)
+    vorjahr = date(jahr - 1, 1, 1)
+    out = [f"Age in {jahr}: {alter}."]
+    if "Saturn" in nat:
+        jetzt = _min_abstand("Saturn", nat["Saturn"], 0, jan, dez)
+        vorher = _min_abstand("Saturn", nat["Saturn"], 0, vorjahr, jan - timedelta(days=1))
+        if jetzt <= 6:
+            out.append(f"Saturn return this year (age {alter}): growing fully into adult life / a new stage of maturity.")
+        elif vorher <= 6:
+            out.append(f"The Saturn return happened last year: {jahr} is the first year after it – building on new, more "
+                       "mature foundations.")
+    if "Uranus" in nat:
+        if 38 <= alter <= 44 and _min_abstand("Uranus", nat["Uranus"], 180, jan, dez) <= 5:
+            out.append("Uranus opposite its birth position: the classic midlife awakening (around 40–42).")
+        if alter in range(19, 23) or alter in range(60, 65):
+            if _min_abstand("Uranus", nat["Uranus"], 90, jan, dez) <= 5:
+                out.append("Uranus square its birth position: a phase of breaking free and becoming independent.")
+        if alter in range(26, 31) or alter in range(54, 59):
+            if _min_abstand("Uranus", nat["Uranus"], 120, jan, dez) <= 5:
+                out.append("Uranus trine its birth position: a light phase of freedom and doing things your own way – "
+                           "NOT a midlife turning point.")
+    if 35 <= alter <= 50:
+        for pl in ("Neptune", "Pluto"):
+            if pl in nat and _min_abstand(pl, nat[pl], 90, jan, dez) <= 3:
+                out.append(f"{pl} square its birth position: part of the midlife transition (around 36–45): old roles "
+                           "and dreams are re-examined.")
+    if "Jupiter" in nat and _min_abstand("Jupiter", nat["Jupiter"], 0, jan, dez) <= 5:
+        out.append("Jupiter return (every 12 years): the start of a new growth cycle.")
+    return out
+
+
+def begrenze_werte(inhalt: dict, fakten: dict, max_drei: int = 4) -> dict:
+    """Punkte ehrlich halten: Monate mit harten Transiten bekommen in der betroffenen Rubrik hoechstens 2,
+    und je Rubrik gibt es hoechstens max_drei Monate mit 3 Punkten (die mit den wenigsten harten Einfluessen)."""
+    harte = harte_phasen(fakten)
+    jahr = fakten["jahr"]
+
+    def aktiv(m: int) -> list[dict]:
+        anfang = date(jahr, m, 1)
+        ende = (date(jahr, m + 1, 1) if m < 12 else date(jahr + 1, 1, 1)) - timedelta(days=1)
+        return [t for t in harte if t["von"] <= ende and t["bis"] >= anfang]
+
+    rubrik = {"energie": ("sun", "mars", "ascendant"), "liebe": ("venus", "moon", "descendant", "imum_coeli"),
+              "arbeit": ("medium_coeli", "mercury", "sun", "jupiter")}
+    monate = inhalt.get("monate") or []
+    for i, m in enumerate(monate[:12]):
+        w = m.get("werte") or {}
+        a = aktiv(i + 1)
+        for k, ziele in rubrik.items():
+            if w.get(k) == 3 and any(t["ziel"] in ziele for t in a):
+                w[k] = 2
+        m["werte"] = w
+    for k in rubrik:
+        drei = [i for i, m in enumerate(monate[:12]) if (m.get("werte") or {}).get(k) == 3]
+        if len(drei) > max_drei:
+            drei.sort(key=lambda i: len(aktiv(i + 1)))
+            for i in drei[max_drei:]:
+                monate[i]["werte"][k] = 2
+    return inhalt
+
+
 def berechne(natal: dict, jahr: int) -> dict:
     """Alle Fakten des Jahres fuer diese Person."""
     punkte = natal_punkte(natal)
@@ -270,6 +377,7 @@ def berechne(natal: dict, jahr: int) -> dict:
         "beruehrt": beruehrt,
         "monate": monate,
         "haeuser_jahr": haeuser_jahr,
+        "lebensphase": lebensphase(natal, jahr),
     }
 
 
@@ -352,13 +460,10 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
         if t["ziel"] == t["planet"].lower() and t["aspekt"] != "conjunction":
             wie = f"forms a {_WIE[t['aspekt']].split(' (')[1].rstrip(')')} {t['aspekt']} angle to ITS OWN birth position (it does NOT return there)"
             zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): {_p(t['planet'].lower(), lang)} {wie}"
-                          + (" – a classic turning point of midlife" if t["planet"] in ("Pluto", "Neptune", "Uranus")
-                             and t["aspekt"] in ("square", "opposition") else " – a pleasant phase, NOT a life turning point"))
+                          + _rand(t, fakten["jahr"]) + " – what it means for her/his age: see LIFE PHASE")
             continue
         zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): {_p(t['planet'].lower(), lang)} "
-                      f"{_WIE[t['aspekt']]} the {_ziel(t['ziel'], lang)}"
-                      + (" – a major turning point of midlife" if t["planet"] in ("Pluto", "Neptune", "Uranus")
-                         and t["ziel"] == t["planet"].lower() and t["aspekt"] in ("square", "opposition") else ""))
+                      f"{_WIE[t['aspekt']]} the {_ziel(t['ziel'], lang)}" + _rand(t, fakten["jahr"]))
     if not fakten["transite"]:
         zeilen.append("- (none within a tight orb – a calmer year)")
     zeilen.append("\nSIGN CHANGES:")
@@ -381,12 +486,18 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
             was = (f"{_FINSTERNIS[b['typ']]} {'solar' if b['art'] == 'sonne' else 'lunar'} eclipse" if "typ" in b
                    else ("new moon" if b["art"] == "neu" else "full moon"))
             zeilen.append(f"- {_d(b['datum'])}: {was} in {_z(b['zeichen'], lang)} close to the {_ziel(b['ziel'], lang)}")
-    spann = [t for t in fakten["transite"] if t["aspekt"] in ("square", "opposition") and t["planet"] in ("Saturn", "Neptune", "Pluto", "Uranus")
-             and t["ziel"] in ("sun", "moon", "mercury", "venus", "mars", "jupiter", "ascendant", "medium_coeli", "imum_coeli")]
+    spann = harte_phasen(fakten)
     if spann:
-        zeilen.append("\nPERSONAL TENSE PHASES (use these FIRST for the times to slow down; Mercury retrograde only as an addition):")
-        for t in spann:
-            zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])}: {_p(t['planet'].lower(), lang)} challenges the {_ziel(t['ziel'], lang)}")
+        zeilen.append("\nPERSONAL HARD PHASES, strongest first (the times to slow down; the ones marked MUST belong in the "
+                      "slow-down list; Mercury retrograde only as one extra entry):")
+        for i, t in enumerate(spann):
+            wie = "presses on / weighs on" if t["aspekt"] == "conjunction" else "challenges"
+            zeilen.append(f"- {'MUST ' if i < 4 else ''}{_d(t['von'])} to {_d(t['bis'])}: {_p(t['planet'].lower(), lang)} {wie} "
+                          f"the {_ziel(t['ziel'], lang)}")
+    if fakten.get("lebensphase"):
+        zeilen.append("\nLIFE PHASE (computed from the age – the ONLY life-stage statements you may make; never call "
+                      "anything else a turning point of midlife):")
+        zeilen += [f"- {x}" for x in fakten["lebensphase"]]
     if fakten.get("haeuser_jahr"):
         zeilen.append("\nSLOW PLANETS BY HOUSE THIS YEAR (the red threads of the year – use them, e.g. Saturn's house for work and money):")
         for h in fakten["haeuser_jahr"]:

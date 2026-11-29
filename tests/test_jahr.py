@@ -168,3 +168,22 @@ def test_jahr_aus_ohne_schalter(api, monkeypatch):
     c, _ = api
     monkeypatch.delenv("JAHR_AKTIV")
     assert c.post("/mobile/jahr/start", json={"person_id": "p1", "lang": "de"}).json()["ok"] is False
+
+
+def test_lebensphase_nach_alter_und_harte_phasen():
+    """Gutachten 29.11.: Lebensmitte nur mit passendem Alter; harte Phasen nach Staerke; Punkte gedeckelt."""
+    eszter = ce.compute_natal({"name": "E", "year": 1996, "month": 4, "day": 2, "hour": 21, "minute": 10,
+                               "lat": 47.6875, "lng": 17.6504})["data"]
+    f = jahr.berechne(eszter, 2027)
+    text = " ".join(f["lebensphase"])
+    assert "31" in text and "Saturn return happened last year" in text and "midlife" not in text.replace("NOT a midlife", "")
+    erste = jahr.harte_phasen(f)[:3]
+    assert ("Saturn", "conjunction", "sun") in [(t["planet"], t["aspekt"], t["ziel"]) for t in erste]
+    assert "midlife" not in jahr.als_text(eszter, f, "hu").split("LIFE PHASE")[0].replace("never call anything else a turning point of midlife", "")
+    anna = ce.compute_natal(ANNA)["data"]
+    assert any("midlife" in x for x in jahr.berechne(anna, 2027)["lebensphase"])
+    inhalt = {"monate": [{"werte": {"liebe": 3, "arbeit": 3, "energie": 3}} for _ in range(12)]}
+    jahr.begrenze_werte(inhalt, f)
+    for k in ("liebe", "arbeit", "energie"):
+        assert sum(1 for m in inhalt["monate"] if m["werte"][k] == 3) <= 4
+    assert inhalt["monate"][2]["werte"]["energie"] == 2          # Maerz: Saturn auf der Sonne

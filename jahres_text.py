@@ -99,8 +99,12 @@ STRUCTURE (JSON):
   chart …", "For you this matters because …"). "liebe", "arbeit" (work
   and money): 2 sentences each, specific to this month's sky and this chart – never advice that fits anyone. "tipp": one concrete thing to do. "tag": the key day of the month
   from the data, "date – short reason" (max. 8 words). "werte": 1–3 for love, work, energy (3 = especially
-  favourable), honest: not every month is 3/3/3. A month with both good and tense influences shows both sides in the
+  favourable), honest: at most 4 months per category get 3; a month with a hard phase on the Sun or Mars never gets
+  energy 3. A month with both good and tense influences shows both sides in the
   text and gets at most 2 where the tension lies ("tailwind, but not everything is easy yet").
+- Life-stage statements (midlife, maturity, new cycle) ONLY as written in LIFE PHASE – they depend on the age.
+- Natal planets always with the possessive (Hungarian "a Jupiteredet", "a Neptunuszodat"; English "your Jupiter"),
+  transiting planets without it – so the reader never thinks two current planets are meant.
 - Big life themes from the data must not be missing: a turning point of midlife (outer planet to its own natal
   place), a planet meeting the IC (home, family, a move) or the Descendant (partnership), and every eclipse.
 - Planets in the transits are named with their meaning, never as a riddle ("Jupiter meets your Jupiter" is not
@@ -203,7 +207,7 @@ _HU_HINWEIS = ("\nHungarian specifics: month names are lowercase inside a senten
                "(\"írj le egy tervet\", not \"írd le egy tervet\"); penumbral lunar eclipse = \"félárnyékos holdfogyatkozás\"; "
                "retrograde = \"visszafelé halad\" consistently; zodiac signs with a suffix take the article: \"a Bakban\", "
                "\"az Oroszlánban\", \"a Halakban\" (never \"Bakban\" alone); planets too: \"a Jupiter\", \"a Szaturnusz\". "
-               "Possessive endings must be correct (\"a Merkúrodat\", \"a Holdaddal\"). No \"MC\": say \"a hivatásod\"; the Descendant is \"a Deszcendens\" (or better: \"a kapcsolataid pontja\").")
+               "Possessive endings must be correct (\"a Merkúrodat\", \"a Holdaddal\"). Correct forms: \"az Aszcendenseddel\" (never \"Aszcendensededdel\"), \"bájt\" (accusative of báj); planet names take \"a\" also in titles (\"A Szaturnusz és a napi munka\"); do not overuse \"pont/pontja\". No \"MC\": say \"a hivatásod\"; the Descendant is \"a Deszcendens\" (or better: \"a kapcsolataid pontja\").")
 
 
 def fachwoerter(d) -> list[str]:
