@@ -20,7 +20,7 @@ import namen
 from agents import ANALYSIS_MODEL, _get_client, norm_lang, with_lang
 
 MODEL = os.environ.get("JAHR_MODEL") or ANALYSIS_MODEL
-EFFORT = os.environ.get("JAHR_EFFORT", "low")
+EFFORT = os.environ.get("JAHR_EFFORT", "medium")
 EFFORT_REDAKTION = os.environ.get("JAHR_EFFORT_REDAKTION", "low")
 # Preise je 1 Mio. Tokens (Eingabe, Ausgabe) -- nur fuers Protokoll
 PREISE = {"claude-sonnet-5-5": (2.0, 10.0), "claude-opus-5-5": (4.0, 20.0), "claude-haiku-5-5": (0.1, 0.5)}
@@ -69,8 +69,9 @@ WHAT MATTERS MOST, in this order (if two rules conflict, the higher one wins):
    the overview, the highlights and the months.
 3. NATIVE LANGUAGE. Write as a native {s} author writes for her readers – never translated, never stiff, never
    kitschy. Simple, common words, natural word order, flawless grammar and spelling. Prefer short, clear sentences.
-4. UNDERSTANDABLE WITHOUT KNOWLEDGE. No jargon in the text (no "square", "trine", "sextile", "opposition",
-   "conjunction", "transit", "house" numbers). Say it in everyday words: "puts your patience to the test",
+4. UNDERSTANDABLE WITHOUT KNOWLEDGE. No jargon in the text: never the words square, trine, sextile, opposition,
+   conjunction, transit, MC, house numbers – nor their translations (e.g. Hungarian kvadrát, trigon, szextil,
+   oppozíció, együttállás, tranzit). Write "career point" as e.g. your calling / your career. Say it in everyday words: "puts your patience to the test",
    "supports", "stands opposite", "meets". "Retrograde" may appear once, explained ("moves backwards").
 5. POSITIVE AND CONCRETE. Honest but encouraging: a challenge always comes with its meaning and a way through.
    Every tip is a small, concrete action. No health, legal or financial promises.
@@ -159,6 +160,22 @@ async def _json(system: str, nutzer: str, max_tokens: int = 32000, schema: dict 
     return json.loads(text)
 
 
+import re as _re
+
+_FACHWORT = _re.compile(r"\b(kvadrát\w*|négyszög\w*|trigon\w*|szextil\w*|oppozíció\w*|együttáll\w*|tranzit\w*|MC-\w*|"
+                        r"square\w*|trines?|sextiles?|opposition|conjunction\w*|transit\w*|"
+                        r"quadrat\w*|sextil\w*|konjunktion|aspekt\w*|quadratur\w*|trigono|sestil\w*|"
+                        r"opposizion\w*|congiunzion\w*)\b", _re.IGNORECASE)
+_HU_HINWEIS = ("\nHungarian specifics: zodiac signs with a suffix take the article: \"a Bakban\", \"az Oroszlánban\", "
+               "\"a Halakban\" (never \"Bakban\" alone); planets too: \"a Jupiter\", \"a Szaturnusz\". Possessive endings "
+               "must be correct (\"a Merkúrodat\", \"a Holdaddal\"). No \"MC\": say \"a hivatásod\".")
+
+
+def fachwoerter(d) -> list[str]:
+    """Fachwoerter, die im Text nichts verloren haben (fuer die Endredaktion)."""
+    return sorted({m.group(0) for m in _FACHWORT.finditer(json.dumps(d, ensure_ascii=False))})
+
+
 def pruefe(d: dict) -> list[str]:
     """Formale Pruefung (ohne KI): Anzahl Monate, Themen, Werte."""
     fehler = []
@@ -203,8 +220,10 @@ async def schreibe(fakten_text: str, lang: str, fortschritt=None) -> dict:
     fertig = entwurf
     try:
         t0 = time.time()
-        k = await _json(with_lang(_system_redaktion(lang), lang),
-                        f"SKY DATA:\n{fakten_text}\n\nTEXT (JSON):\n{json.dumps(entwurf, ensure_ascii=False)}",
+        fach = fachwoerter(entwurf)
+        zusatz = (f"\n\nJARGON FOUND – replace every one of these with everyday words: {', '.join(fach)}" if fach else "")
+        k = await _json(with_lang(_system_redaktion(lang) + (_HU_HINWEIS if lang == "hu" else ""), lang),
+                        f"SKY DATA:\n{fakten_text}\n\nTEXT (JSON):\n{json.dumps(entwurf, ensure_ascii=False)}{zusatz}",
                         max_tokens=12000, schema=KORREKTUR_SCHEMA, effort=EFFORT_REDAKTION)
         fertig, n = korrigieren(entwurf, k.get("korrekturen") or [])
         print(f"[Jahr] Redaktion {lang}: {n} Korrekturen in {time.time() - t0:.0f} s", flush=True)
