@@ -239,6 +239,18 @@ def berechne(natal: dict, jahr: int) -> dict:
             if _abstand(e["laenge"], nl) <= orb_max:
                 beruehrt.append({**{k: v for k, v in e.items() if k != "jd"}, "ziel": ziel,
                                  "orb": round(_abstand(e["laenge"], nl), 1)})
+    haeuser_jahr = []
+    for pl in ("Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"):
+        abschnitte, vorher = [], None
+        for d in _tage(jahr)[::3]:
+            h = haus_von(laenge(_jd(d), pl)[0], natal)
+            if h is None:
+                break
+            if h != vorher:
+                abschnitte.append({"haus": h, "von": d})
+                vorher = h
+        if abschnitte:
+            haeuser_jahr.append({"planet": pl, "abschnitte": abschnitte})
     monate = []
     for m in range(1, 13):
         mitte = _jd(date(jahr, m, 15))
@@ -257,6 +269,7 @@ def berechne(natal: dict, jahr: int) -> dict:
         "finsternisse": fins,
         "beruehrt": beruehrt,
         "monate": monate,
+        "haeuser_jahr": haeuser_jahr,
     }
 
 
@@ -336,6 +349,11 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
                                                           for p in weitere) + ".")
     zeilen.append("\nTRANSITS of the slow planets to the birth chart (period; exact = strongest day):")
     for t in fakten["transite"]:
+        if t["ziel"] == t["planet"].lower() and t["aspekt"] != "conjunction":
+            wie = f"forms a {_WIE[t['aspekt']].split(' (')[1].rstrip(')')} {t['aspekt']} angle to ITS OWN birth position (it does NOT return there)"
+            zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): {_p(t['planet'].lower(), lang)} {wie}"
+                          + (" – a classic turning point of midlife" if t["planet"] in ("Pluto", "Neptune", "Uranus") else ""))
+            continue
         zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): {_p(t['planet'].lower(), lang)} "
                       f"{_WIE[t['aspekt']]} the {_ziel(t['ziel'], lang)}"
                       + (" – a major turning point of midlife" if t["planet"] in ("Pluto", "Neptune", "Uranus")
@@ -347,7 +365,8 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
         zeilen.append(f"- {_d(w['datum'])}: {_p(w['planet'].lower(), lang)} enters {_z(w['zeichen'], lang)}")
     zeilen.append("\nRETROGRADE PERIODS:")
     for r in fakten["rueckwaerts"]:
-        zeilen.append(f"- {_p(r['planet'].lower(), lang)}: {_d(r['von'])} to {_d(r['bis'])} (starts in {_z(r['zeichen'], lang)})")
+        zeilen.append(f"- {_p(r['planet'].lower(), lang)}: retrograde from {_d(r['von'])}, moves forward again from "
+                      f"{_d(r['bis'] + timedelta(days=1))} (starts in {_z(r['zeichen'], lang)})")
     zeilen.append("\nECLIPSES:")
     for f in fakten["finsternisse"]:
         zeilen.append(f"- {_d(f['datum'])}: {_FINSTERNIS[f['typ']]} {'solar' if f['art'] == 'sonne' else 'lunar'} eclipse in "
@@ -361,6 +380,17 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
             was = (f"{_FINSTERNIS[b['typ']]} {'solar' if b['art'] == 'sonne' else 'lunar'} eclipse" if "typ" in b
                    else ("new moon" if b["art"] == "neu" else "full moon"))
             zeilen.append(f"- {_d(b['datum'])}: {was} in {_z(b['zeichen'], lang)} close to the {_ziel(b['ziel'], lang)}")
+    spann = [t for t in fakten["transite"] if t["aspekt"] in ("square", "opposition") and t["planet"] in ("Saturn", "Neptune", "Pluto", "Uranus")
+             and t["ziel"] in ("sun", "moon", "mercury", "venus", "mars", "jupiter", "ascendant", "medium_coeli", "imum_coeli")]
+    if spann:
+        zeilen.append("\nPERSONAL TENSE PHASES (use these FIRST for the times to slow down; Mercury retrograde only as an addition):")
+        for t in spann:
+            zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])}: {_p(t['planet'].lower(), lang)} challenges the {_ziel(t['ziel'], lang)}")
+    if fakten.get("haeuser_jahr"):
+        zeilen.append("\nSLOW PLANETS BY HOUSE THIS YEAR (the red threads of the year – use them, e.g. Saturn's house for work and money):")
+        for h in fakten["haeuser_jahr"]:
+            zeilen.append(f"- {_p(h['planet'].lower(), lang)}: " + ", then ".join(
+                f"house {x['haus']} ({HAUS.get(x['haus'], '')}) from {_d(x['von'])}" for x in h["abschnitte"]))
     if fakten["zeit_bekannt"]:
         zeilen.append("\nHouses are Placidus houses of THIS birth chart: interpret a planet by its house topic, not only by its sign.")
     zeilen.append("\nMONTH BY MONTH (position on the 15th):")
@@ -370,7 +400,11 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
             e = m[pl]
             teile.append(f"{_p(pl.lower(), lang)} in {_z(e['zeichen'], lang)}"
                          + (f" (house {e['haus']}: {HAUS.get(e['haus'], '')})" if e["haus"] else ""))
-        zeilen.append(f"- month {m['monat']:02d}: " + ", ".join(teile))
+        exakt = [t for t in fakten["transite"] if t["exakt"].month == m["monat"] and t["von"].year == fakten["jahr"]]
+        zeilen.append(f"- month {m['monat']:02d}: " + ", ".join(teile)
+                      + ("; exact this month (name ALL of them in this month's text): " + "; ".join(
+                          f"{_d(t['exakt'])} {_p(t['planet'].lower(), lang)} {t['aspekt']} natal {t['ziel']}" for t in exakt)
+                         if exakt else ""))
     return "\n".join(zeilen)
 
 
