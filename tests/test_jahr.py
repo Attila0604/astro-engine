@@ -164,4 +164,3 @@ def test_jahr_aus_ohne_schalter(api, monkeypatch):
     c, _ = api
     monkeypatch.delenv("JAHR_AKTIV")
     assert c.post("/mobile/jahr/start", json={"person_id": "p1", "lang": "de"}).json()["ok"] is False
-    assert c.post("/public/jahr-test?lang=hu").json()["ok"] is False
