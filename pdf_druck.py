@@ -155,7 +155,11 @@ body{{margin:0;font-family:Inter;color:#f4f0fa;font-size:10.4pt;line-height:1.6}
 .pkarten b{{display:block;font-family:Cinzel;font-size:6.6pt;letter-spacing:.18em;color:#d2c8e2;font-weight:400;text-transform:uppercase}}
 .pkarten .z{{display:block;font-family:Corm;font-size:13pt;color:#fff}}
 .pkarten .h{{display:block;font-size:7.6pt;color:#e3c27e}}
-.tabelle{{break-inside:avoid;margin-top:8mm}}
+.tabelle{{break-inside:avoid;margin-top:6mm}}
+.ket{{display:flex;justify-content:space-between}}
+.ket .kasten{{width:83mm}}
+.ket .zeile{{font-size:8.6pt}}
+.tabelle h2{{font-size:21pt;margin-bottom:3mm}}
 .rahmen{{position:fixed;top:-13mm;bottom:-15mm;left:-11mm;right:-11mm;border:.6pt solid rgba(227,194,126,.33);border-radius:3pt}}
 .verlauf{{position:fixed;top:-22mm;left:-20mm;width:210mm;height:150mm;
   background:radial-gradient(circle at 50% 0%,rgba(72,40,140,.5),rgba(18,10,42,0) 72%)}}
@@ -193,8 +197,8 @@ p{{margin:0 0 2.6mm}}
 .klein{{font-size:8.6pt;color:#d2c8e2}}
 table.tab{{width:100%;border-collapse:collapse}}
 .tab th{{font-family:Cinzel;font-weight:400;font-size:7pt;letter-spacing:.18em;color:#e3c27e;text-transform:uppercase;text-align:left;padding:0 2mm 2.6mm;border-bottom:.6pt solid rgba(227,194,126,.35)}}
-.tab td{{padding:3.2mm 2mm;border-bottom:.5pt solid rgba(255,255,255,.08)}}
-.tab .mn{{font-family:Corm;font-size:13.5pt;color:#fff}}
+.tab td{{padding:1.4mm 2mm;border-bottom:.5pt solid rgba(255,255,255,.08)}}
+.tab .mn{{font-family:Corm;font-size:12pt;color:#fff}}
 .tab .mk{{color:#d9cfe8}}
 .p{{display:inline-block;width:2.5mm;height:2.5mm;border-radius:50%;border:.7pt solid rgba(255,255,255,.35);margin-right:1.5mm}}
 .p.an{{background:#e8c98a;border-color:#e8c98a}}
@@ -287,14 +291,15 @@ def jahr_html(daten: dict) -> str:
     teile.append(f'''<section class="{"neu" if por.get("text") else ""}"><p class="kicker">{e(t["kurz"])}</p><h2>{e(d.get("titel") or "")}</h2>
  <p class="lead">{e(d.get("einleitung") or "")}</p><div class="themen">{themen}</div>
  <div class="kasten gold"><h4>{ICON["stern"]}{e(t["sternstunden"])}</h4>{stern}</div>
- <div class="kasten"><h4>{ICON["mond"]}{e(t["langsam"])}</h4>{langsam}
- {f'<p class="klein">{e(d.get("langsam_hinweis"))}</p>' if d.get("langsam_hinweis") else ''}</div></section>''')
+</section>''')
+    lang_kasten = (f'<div class="kasten"><h4>{ICON["mond"]}{e(t["langsam"])}</h4>{langsam}'
+                   + (f'<p class="klein">{e(d.get("langsam_hinweis"))}</p>' if d.get("langsam_hinweis") else "") + "</div>")
     monate = d.get("monate") or []
     zeilen = "".join(f'<tr><td class="mn">{e(t["monate"][i])}</td><td class="mk">{e(m.get("wort", ""))}</td>'
                      f'<td>{_punkte((m.get("werte") or {}).get("liebe"))}</td><td>{_punkte((m.get("werte") or {}).get("arbeit"))}</td>'
                      f'<td>{_punkte((m.get("werte") or {}).get("energie"))}</td></tr>' for i, m in enumerate(monate[:12]))
     sp = t["spalte"]
-    teile.append(f'''<section class="tabelle"><p class="kicker">{e(t["blick"])}</p><h2>{e(t["monatweise"])}</h2>
+    teile.append(f'''<section class="neu">{lang_kasten}</section><section class="tabelle"><p class="kicker">{e(t["blick"])}</p><h2>{e(t["monatweise"])}</h2>
  <table class="tab"><thead><tr>{"".join(f"<th>{e(x)}</th>" for x in sp)}</tr></thead><tbody>{zeilen}</tbody></table>
  <p class="klein" style="text-align:center;margin-top:4mm">{_punkte(3)} {e(t["legende"].replace("●●●", "").strip())}</p></section>''')
     for i, m in enumerate(monate[:12]):

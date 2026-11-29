@@ -203,7 +203,7 @@ _HU_HINWEIS = ("\nHungarian specifics: month names are lowercase inside a senten
                "(\"írj le egy tervet\", not \"írd le egy tervet\"); penumbral lunar eclipse = \"félárnyékos holdfogyatkozás\"; "
                "retrograde = \"visszafelé halad\" consistently; zodiac signs with a suffix take the article: \"a Bakban\", "
                "\"az Oroszlánban\", \"a Halakban\" (never \"Bakban\" alone); planets too: \"a Jupiter\", \"a Szaturnusz\". "
-               "Possessive endings must be correct (\"a Merkúrodat\", \"a Holdaddal\"). No \"MC\": say \"a hivatásod\".")
+               "Possessive endings must be correct (\"a Merkúrodat\", \"a Holdaddal\"). No \"MC\": say \"a hivatásod\"; the Descendant is \"a Deszcendens\" (or better: \"a kapcsolataid pontja\").")
 
 
 def fachwoerter(d) -> list[str]:
