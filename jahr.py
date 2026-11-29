@@ -352,7 +352,8 @@ def als_text(natal: dict, fakten: dict, lang: str) -> str:
         if t["ziel"] == t["planet"].lower() and t["aspekt"] != "conjunction":
             wie = f"forms a {_WIE[t['aspekt']].split(' (')[1].rstrip(')')} {t['aspekt']} angle to ITS OWN birth position (it does NOT return there)"
             zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): {_p(t['planet'].lower(), lang)} {wie}"
-                          + (" – a classic turning point of midlife" if t["planet"] in ("Pluto", "Neptune", "Uranus") else ""))
+                          + (" – a classic turning point of midlife" if t["planet"] in ("Pluto", "Neptune", "Uranus")
+                             and t["aspekt"] in ("square", "opposition") else " – a pleasant phase, NOT a life turning point"))
             continue
         zeilen.append(f"- {_d(t['von'])} to {_d(t['bis'])} (exact {_d(t['exakt'])}): {_p(t['planet'].lower(), lang)} "
                       f"{_WIE[t['aspekt']]} the {_ziel(t['ziel'], lang)}"
