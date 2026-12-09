@@ -25,6 +25,8 @@ from typing import Optional
 
 import swisseph as swe
 
+import himmelsereignisse
+
 from chart_engine import SIGNS_DE
 
 _SIGN_KEYS = ["Ari", "Tau", "Gem", "Can", "Leo", "Vir",
@@ -61,7 +63,9 @@ _PLANETEN = [
     (swe.SATURN, "Saturn", "Saturn"), (swe.URANUS, "Uranus", "Uranus"), (swe.NEPTUNE, "Neptun", "Neptune"),
     (swe.PLUTO, "Pluto", "Pluto"),
 ]
-_ASPEKTE = [(0, "conjunction", 8), (60, "sextile", 4), (90, "square", 6), (120, "trine", 6), (180, "opposition", 7)]
+# enge Orben (Dezember 2026): mit 8 Grad meldete der Himmel z. B. "Mars Konjunktion Jupiter" ueber zwei Zeichen hinweg
+_ASPEKTE = [(0, "conjunction", 1.5), (60, "sextile", 1.5), (90, "square", 1.5), (120, "trine", 1.5), (180, "opposition", 1.5)]
+_ORBIS_MOND = 4.0
 _ASPEKT_KOERPER = {"Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"}
 # Herrscher je Zeichen (klassisch + modern), fuer "Herrscher rueckläufig"
 _HERRSCHER = {"Ari": ["Mars"], "Tau": ["Venus"], "Gem": ["Mercury"], "Can": ["Moon"], "Leo": ["Sun"],
@@ -88,6 +92,8 @@ def _aspekte(planeten: list[dict]) -> list[dict]:
             d = abs(p[i]["lon"] - p[j]["lon"]) % 360
             d = 360 - d if d > 180 else d
             for winkel, name, orb in _ASPEKTE:
+                if "Moon" in (p[i]["key"], p[j]["key"]):
+                    orb = _ORBIS_MOND
                 if abs(d - winkel) <= orb:
                     out.append({"a": p[i]["key"], "b": p[j]["key"], "aspect": name, "orb": round(abs(d - winkel), 1)})
     return sorted(out, key=lambda x: x["orb"])
@@ -199,7 +205,15 @@ def _station(jd_start: float, body: int, want_direct: bool, max_days: int) -> Op
     return None
 
 
-def _compute(now: datetime) -> dict:
+def _ereignisse(tag) -> dict | None:
+    try:
+        return himmelsereignisse.ereignisse(tag)
+    except Exception as e:  # noqa: BLE001 -- der Himmel fuer die App soll daran nie scheitern
+        print(f"[Himmel] Ereignisse nicht berechnet: {type(e).__name__}: {e}", flush=True)
+        return None
+
+
+def _compute(now: datetime, tag=None) -> dict:
     jd = _jd(now)
     sun = _lon(jd, swe.SUN)
     moon = _lon(jd, swe.MOON)
@@ -253,6 +267,8 @@ def _compute(now: datetime) -> dict:
         "next_full_moon": full_moon.isoformat(timespec="minutes"),
         "planets": [{k: v for k, v in x.items() if k != "lon"} for x in planeten],
         "aspects": _aspekte(planeten)[:8],
+        # genaue Ereignisse mit Uhrzeit (Ortszeit Budapest) fuer den Content-Agenten
+        "ereignisse": _ereignisse(tag or now.astimezone(himmelsereignisse.ORT).date()),
         "signs_today": _zeichen_heute(planeten, min(new_moon, letzter_neu, key=lambda d: abs((d - now).total_seconds())),
                                       min(full_moon, letzter_voll, key=lambda d: abs((d - now).total_seconds())), now),
     }
@@ -269,7 +285,7 @@ def sky_for_day(tag) -> dict:
         with _cache_lock:
             if key in _tage_cache:
                 return {"ok": True, "data": _tage_cache[key]}
-        data = _compute(datetime(tag.year, tag.month, tag.day, 6, 0, tzinfo=timezone.utc))
+        data = _compute(datetime(tag.year, tag.month, tag.day, 6, 0, tzinfo=timezone.utc), tag)
         with _cache_lock:
             if len(_tage_cache) >= 120:
                 _tage_cache.clear()
