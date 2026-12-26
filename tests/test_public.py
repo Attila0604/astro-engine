@@ -259,3 +259,19 @@ def test_sky_planeten_winkel_und_zeichen():
     assert len(z) == 12 and z[0]["score"] >= z[-1]["score"]
     mond = next(p["sign"] for p in d["planets"] if p["key"] == "Moon")
     assert "moon_in" in next(x for x in z if x["sign"] == mond)["reasons"]
+
+
+def test_erfundene_winkel_und_haeuser_werden_neu_geschrieben(client, db, claude, monkeypatch):
+    """26.12.: live stand "a Hold szembenáll a Nappal" und "a kilencedik házban"."""
+    gut = claude.antwort
+    schlecht = gut.replace("A mai nap nyugalmat hoz.", "A Hold szembenáll a Nappal, a kilencedik házban jár.")
+    assert schlecht != gut and public_content._erfunden({"text": gut}) == []
+    assert public_content._erfunden({"text": "Otthon, a házban maradsz, a barátaiddal találkozol."}) == []
+    antworten = [schlecht, gut]
+
+    async def fake(system, user, max_tokens, model=None):
+        claude.aufrufe += 1
+        return antworten.pop(0)
+    monkeypatch.setattr(public_content, "_call_claude", fake)
+    d = client.get(URL.format("Aqu", "hu"), headers=IP).json()["data"]
+    assert claude.aufrufe == 2 and "szembenáll" not in d["text"] and "nyugalmat" in d["text"]

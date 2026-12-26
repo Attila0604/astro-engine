@@ -152,9 +152,24 @@ def _eigener_blick(sign: str, today: str) -> str:
     i = SIGN_KEYS.index(sign)
     mond = int(himmelsereignisse._lon(zeitraum._start(tag) + 0.5, himmelsereignisse.swe.MOON) // 30) % 12
     feld = (mond - i) % 12 + 1
-    return (f"\nTODAY'S LIFE AREA for this sign (the Moon passes through it; build the text on it, never mention houses): "
+    return (f"\nTODAY'S LIFE AREA for this sign (the Moon passes through it; build the text on it, but never mention a house or its number): "
             f"{jahr.HAUS[feld]}.\nThe tip must be: {_TIPP_ARTEN[(tag.toordinal() + i) % 12]}. "
-            "Work and love follow from this area too; avoid stock phrases about precision, perseverance or writing things down.")
+            "Work and love follow from this area too; avoid stock phrases about precision, perseverance or writing things down.\n"
+            "The sky list gives signs only, NO angles: never say that two planets meet, oppose or face each other.")
+
+
+# 26.12.: "Az Oroszlánban járó Hold szembenáll a Nappal" (stimmte nicht) und "a kilencedik házban" standen live.
+# Der Auftrag enthaelt nur Zeichen, keine Winkel -- jede Aussage darueber waere erfunden.
+_ERFUNDEN = re.compile(
+    r"szemben\s?áll|szembenáll|együttáll|kvadrát|trigon|szextil|\w+dik ház|\d+\. ház|"
+    r"\boppos(?:es|ite the|ition)|\bconjunct|\bsquares?\b|\btrines?\b|\bsextiles?\b|\w+(?:th|st|nd|rd) house|"
+    r"opposizione|congiunzione|quadratura|trigono|sestile|\w+ casa astrologica|"
+    r"\bOpposition\b|\bKonjunktion\b|\bQuadrat\b|\bTrigon\b|\bSextil\b|\w+ten Haus\b|\d+\. Haus\b", re.IGNORECASE)
+
+
+def _erfunden(parsed: dict) -> list[str]:
+    """Aussagen ueber Winkel oder Haeuser, die in den Daten gar nicht stehen."""
+    return sorted({m.group(0) for v in parsed.values() if isinstance(v, str) for m in _ERFUNDEN.finditer(v)})
 
 
 def _system() -> str:
@@ -339,6 +354,15 @@ async def _erzeugen(sign: str, lang: str, today: str, key: str) -> Optional[dict
                 print(f"[sign-horoscope] unbrauchbare Antwort {key}: {raw[:200]!r}", flush=True)
                 _fehler[key] = f"unbrauchbare Antwort: {raw[:120]!r}"
                 return None
+            funde = _erfunden(parsed)
+            if funde:   # ein zweiter Versuch mit Hinweis; bleibt er schlecht, zaehlt der mit weniger Funden
+                print(f"[sign-horoscope] erfundene Winkel/Haeuser {key}: {funde}", flush=True)
+                neu = _parse(await _call_claude(
+                    with_lang(_system(), lang), user + "\n\nYour first draft contained statements that are not in the data ("
+                    + ", ".join(funde) + "). Write it again without any angles between planets and without houses.",
+                    max_tokens=max_tokens, model=SIGN_HOROSCOPE_MODEL))
+                if _brauchbar(neu) and len(_erfunden(neu)) < len(funde):
+                    parsed = neu
             try:
                 geprueft = await lektorat(parsed, lang, immer=norm_lang(lang) == "hu")   # Ungarisch immer pruefen
                 if not _brauchbar(geprueft):
