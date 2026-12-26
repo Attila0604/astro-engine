@@ -8,13 +8,11 @@ GEBURTS-Positionen bilden. Genau daraus entsteht "heute / diese Woche / dieser M
 
 Ablauf:
   1. chart_engine.compute_transits() liefert die aktiven Transit-Aspekte (deterministisch).
-  2. Pro Zeitraum werden die passenden Transite gefiltert (s.u.).
+  2. Tag: die engsten Transite. Woche/Monat: zeitraum.berechne() rechnet jeden Tag der naechsten 7/30 Tage
+     (exakte Tage der Transite, Mondphasen, Zeichenwechsel) -- nichts ueber kommende Tage ist geraten.
   3. Der Transit-Agent (Claude) macht daraus Stimmung + Text + Tipp, auf Deutsch, "du".
 
-Astrologische Logik der Filter:
-  - daily   : alle Transite (der schnelle Mond gibt dem Tag seine Farbe)
-  - weekly  : ohne Mond (wechselt mehrmals pro Woche -> kein Wochenthema)
-  - monthly : nur langsame Laeufer + Sonne (alles Schnelle ist ueber einen Monat Rauschen)
+Ohne Geburtszeit: keine Achsen/Haeuser und keine Transite zum Geburtsmond (sein Grad ist unbekannt).
 
 Oeffentliche Funktion (Result-Pattern):
     await generate_horoscope(person, period) -> {"ok": True, "data": {...}}
@@ -25,8 +23,13 @@ from __future__ import annotations
 import json
 import os
 
+from datetime import datetime
+
 import chart_engine as ce
+import himmelsereignisse
+import jahr
 import namen
+import zeitraum
 from agents import PERSONA, _call_claude, _closeness, lektorat, norm_lang, with_lang
 
 # Eigenes Modell -- guenstiger Default fuer das (spaeter taegliche, hochvolumige)
@@ -46,22 +49,19 @@ PERIODS = {
         "span": "die kommende Woche",
         "tip_label": "Tipp der Woche",
         "mood_label": "Grundton der Woche",
-        "max_aspects": 6,
         "length": "4-5 substanzielle Absaetze",
-        "arc": "Gib der Woche einen Bogen: Wochenbeginn, Mitte, Wochenende -- was baut sich auf, was loest sich.",
+        "arc": "Fuehre in der Reihenfolge der Daten durch die naechsten 7 Tage und nenne dabei 2-4 konkrete Tage "
+               "(Wochentag, in natuerlicher Schreibweise).",
     },
     "monthly": {
         "span": "den kommenden Monat",
         "tip_label": "Tipp des Monats",
         "mood_label": "Grundton des Monats",
-        "max_aspects": 6,
         "length": "5-6 substanzielle Absaetze",
-        "arc": "Gliedere den Monat in Phasen (erste Tage, Mitte, letztes Drittel) und zeige die Entwicklung der Themen.",
+        "arc": "Fuehre in der Reihenfolge der Daten durch die naechsten 30 Tage und nenne dabei 3-5 konkrete Daten "
+               "(Tag und Monat, in natuerlicher Schreibweise), darunter Neu- und Vollmond.",
     },
 }
-
-# langsame Laeufer + Sonne -> die einzigen, deren Transite ueber einen Monat tragen
-_MONTHLY_KEEP = {"Sun", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"}
 
 # nur echte transitierende Planeten -- Lilith und Mondknoten sind als Transit-
 # Ausloeser fuer Horoskope unueblich (Rauschen). Der natale Gegenpunkt darf alles sein.
@@ -69,30 +69,25 @@ _TRANSIT_BODIES = {"Sun", "Moon", "Mercury", "Venus", "Mars",
                    "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"}
 
 
-def _select_transits(aspects: list, period: str) -> list:
-    """Filtert die Transit-Aspekte passend zum Zeitraum (bereits nach Orb sortiert)."""
-    pool = [a for a in aspects if a["transit"] in _TRANSIT_BODIES]
-    if period == "weekly":
-        pool = [a for a in pool if a["transit"] != "Moon"]
-    elif period == "monthly":
-        pool = [a for a in pool if a["transit"] in _MONTHLY_KEEP]
-    return pool[:PERIODS[period]["max_aspects"]]
+def _select_transits(aspects: list, zeit_bekannt: bool = True) -> list:
+    """Die engsten Transite des Tages (bereits nach Orb sortiert)."""
+    pool = [a for a in aspects if a["transit"] in _TRANSIT_BODIES and (zeit_bekannt or a["natal"] != "Moon")]
+    return pool[:PERIODS["daily"]["max_aspects"]]
 
 
-_SPAN_EN = {"daily": "today", "weekly": "the coming week", "monthly": "the coming month"}
-
-
-def _transits_to_text_intl(natal: dict, transit_data: dict, selected: list, period: str, lang: str) -> str:
+def _transits_to_text_intl(natal: dict, transit_data: dict, selected: list, lang: str) -> str:
     """en/hu/it: neutrale englische Beschriftung, alle Namen in der Zielsprache."""
     b3 = natal["big_three"]
     z = lambda pt: namen.zeichen(pt.get("sign") or pt.get("sign_de"), lang)  # noqa: E731
+    zeit = natal["meta"].get("time_known", True)
     lines = [f"Core axis of the person: {namen.planet('Sun', lang)} in {z(b3['sun'])}, "
-             f"{namen.planet('Moon', lang)} in {z(b3['moon'])}, {namen.planet('Ascendant', lang)} in {z(b3['ascendant'])}."]
-    if period == "daily":
-        moon = next((p for p in transit_data["transit_positions"] if p["name"] == "Moon"), None)
-        if moon:
-            lines.append(f"Today the {namen.planet('Moon', lang)} is in {z(moon)} (it colours the day).")
-    lines.append(f"\nActive transits for {_SPAN_EN[period]} (tightest first):")
+             f"{namen.planet('Moon', lang)} in {z(b3['moon'])}"
+             + (f", {namen.planet('Ascendant', lang)} in {z(b3['ascendant'])}." if zeit
+                else ". Birth time unknown: never mention an ascendant, houses or the MC.")]
+    moon = next((p for p in transit_data["transit_positions"] if p["name"] == "Moon"), None)
+    if moon:
+        lines.append(f"Today the {namen.planet('Moon', lang)} is in {z(moon)} (it colours the day).")
+    lines.append("\nActive transits for today (tightest first):")
     if not selected:
         lines.append("- (no tight transits -- a calm, quiet period without big themes)")
     for a in selected:
@@ -103,21 +98,21 @@ def _transits_to_text_intl(natal: dict, transit_data: dict, selected: list, peri
     return "\n".join(lines)
 
 
-def _transits_to_text(natal: dict, transit_data: dict, selected: list, period: str, lang: str = "de") -> str:
+def _transits_to_text(natal: dict, transit_data: dict, selected: list, lang: str = "de") -> str:
     if norm_lang(lang) != "de":
-        return _transits_to_text_intl(natal, transit_data, selected, period, norm_lang(lang))
-    cfg = PERIODS[period]
+        return _transits_to_text_intl(natal, transit_data, selected, norm_lang(lang))
     b3 = natal["big_three"]
     lines = [
         f"Kernachse der Person: Sonne in {b3['sun']['sign_de']}, "
-        f"Mond in {b3['moon']['sign_de']}, Aszendent in {b3['ascendant']['sign_de']}."
+        f"Mond in {b3['moon']['sign_de']}"
+        + (f", Aszendent in {b3['ascendant']['sign_de']}." if natal["meta"].get("time_known", True)
+           else ". Geburtszeit unbekannt: Aszendent, Haeuser und MC nie erwaehnen.")
     ]
-    if period == "daily":
-        moon = next((p for p in transit_data["transit_positions"] if p["name"] == "Moon"), None)
-        if moon:
-            lines.append(f"Der Mond steht heute in {moon['sign_de']} (gibt dem Tag seine Grundfaerbung).")
+    moon = next((p for p in transit_data["transit_positions"] if p["name"] == "Moon"), None)
+    if moon:
+        lines.append(f"Der Mond steht heute in {moon['sign_de']} (gibt dem Tag seine Grundfaerbung).")
 
-    lines.append(f"\nAktive Transite fuer {cfg['span']} (engste zuerst):")
+    lines.append("\nAktive Transite fuer den heutigen Tag (engste zuerst):")
     if not selected:
         lines.append("- (keine engen Transite -- ein ruhiger, unaufgeregter Zeitraum ohne grosse Themen)")
     for a in selected:
@@ -131,6 +126,11 @@ def _transits_to_text(natal: dict, transit_data: dict, selected: list, period: s
 
 def _system(period: str) -> str:
     cfg = PERIODS[period]
+    if period == "daily":
+        lesart = "'Im Kommen' heisst, das Thema verstaerkt sich; 'klingt ab' heisst, es loest sich auf. "
+    else:
+        lesart = ("Du bekommst die gerechneten Himmelsdaten jedes Tages. Jede Aussage ueber einen bestimmten Tag muss "
+                  "zu einem Eintrag mit genau diesem Datum gehoeren; an Tagen ohne Eintrag passiert nichts Besonderes. ")
     return (
         f"{PERSONA}\n\n"
         f"Deine Aufgabe: Schreibe ein persoenliches Horoskop fuer {cfg['span']}, "
@@ -138,7 +138,7 @@ def _system(period: str) -> str:
         "relativ zum Geburtshoroskop). Deute NICHT den Geburtscharakter, sondern was "
         "in diesem Zeitraum energetisch ansteht. Beziehe dich konkret auf die genannten "
         "Transite, aber uebersetze sie in gelebte Alltagssprache statt Fachjargon. "
-        "'Im Kommen' heisst, das Thema verstaerkt sich; 'klingt ab' heisst, es loest sich auf. "
+        f"{lesart}"
         f"{cfg['arc']} "
         "Bei wenigen oder keinen Transiten ist ein ruhiger, sammelnder Zeitraum voellig in Ordnung "
         "-- erfinde keine Dramatik.\n\n"
@@ -187,8 +187,22 @@ async def generate_horoscope(person: dict, period: str = "daily", at=None, lang:
     if not tr_res["ok"]:
         return tr_res
 
-    selected = _select_transits(tr_res["data"]["aspects_to_natal"], period)
-    text = _transits_to_text(natal_res["data"], tr_res["data"], selected, period, lang)
+    natal = natal_res["data"]
+    if period == "daily":
+        selected = _select_transits(tr_res["data"]["aspects_to_natal"], natal["meta"].get("time_known", True))
+        text = _transits_to_text(natal, tr_res["data"], selected, lang)
+        benutzt = [{"transit": a["transit_de"], "type": a["type_de"], "natal": a["natal_de"], "orb": a["orb"],
+                    "movement": a.get("movement")} for a in selected]
+    else:
+        try:
+            start = datetime.fromisoformat(tr_res["data"]["meta"]["at_utc"]).astimezone(himmelsereignisse.ORT).date()
+            himmel = zeitraum.berechne(natal, start, zeitraum.TAGE[period], period)
+        except Exception as e:
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        text = zeitraum.als_text(natal, himmel, norm_lang(lang))
+        benutzt = [{"transit": namen.planet(t["planet"], "de"), "type": namen.aspekt(t["aspekt"], "de"),
+                    "natal": namen.planet(jahr._ZIEL_NAMEN.get(t["ziel"], t["ziel"].capitalize()), "de"),
+                    "orb": t["orb"], "tage": [d.isoformat() for d in t["tage"]]} for t in himmel["transite"]]
     auftrag = ("\n\nSchreibe nun das Horoskop als JSON." if norm_lang(lang) == "de"
                else "\n\nNow write the horoscope as JSON.")
 
@@ -208,10 +222,6 @@ async def generate_horoscope(person: dict, period: str = "daily", at=None, lang:
             "at_utc": tr_res["data"]["meta"]["at_utc"],
             **parsed,
             "model": HOROSCOPE_MODEL,
-            "transits_used": [
-                {"transit": a["transit_de"], "type": a["type_de"],
-                 "natal": a["natal_de"], "orb": a["orb"], "movement": a.get("movement")}
-                for a in selected
-            ],
+            "transits_used": benutzt,
         },
     }

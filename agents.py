@@ -251,17 +251,50 @@ def titel(key: str, lang) -> str:
     return TITEL.get(key, {}).get(norm_lang(lang)) or TITEL.get(key, {}).get("de", key)
 
 
-def _domain_system(domain: dict, lang: str = "de") -> str:
+# Ohne Geburtszeit: dieselben Themen, aber ohne Aszendent, MC und Haeuser (waeren geraten).
+FOKUS_OHNE_ZEIT = {
+    "persoenlichkeit": {
+        "de": ("Deute den Kern der Persoenlichkeit. Im Zentrum stehen Sonne (Wesenskern, Antrieb) und Mond "
+               "(Gefuehlswelt, Beduerfnis nach Sicherheit). Beziehe Merkur (Denken, Kommunikation) und die Verteilung "
+               "der Elemente und Qualitaeten ein. Arbeite die engsten Aspekte zwischen den persoenlichen Planeten heraus."),
+        "en": ("Interpret the core of the personality. Centre on the Sun (core self, drive) and the Moon (emotional "
+               "world, need for security). Include Mercury (thinking, communication) and the balance of elements and "
+               "modalities. Bring out the tightest aspects between the personal planets.")},
+    "liebe": {
+        "de": ("Deute das Beziehungsthema. Im Zentrum stehen Venus (wie du liebst, deine Werte in Naehe) und Mars "
+               "(Begehren, Energie, wie du auf andere zugehst), dazu der Mond (was du an Geborgenheit brauchst) und "
+               "die Aspekte zu Venus und Mars."),
+        "en": ("Interpret love and relationships. Centre on Venus (how you love, your values in closeness) and Mars "
+               "(desire, energy, how you approach others), plus the Moon (the security you need) and the aspects to "
+               "Venus and Mars.")},
+    "karriere": {
+        "de": ("Deute Berufung und Wirken in der Welt. Im Zentrum stehen Saturn (Struktur, Verantwortung, "
+               "Meisterschaft), Jupiter (Wachstum, Chancen, Sinn), die Sonne (wofuer du gesehen werden willst), Mars "
+               "(Tatkraft) und Merkur (Arbeitsweise). Formuliere es als Potenzial, nicht als Berufsempfehlung."),
+        "en": ("Interpret calling and impact in the world. Centre on Saturn (structure, responsibility, mastery), "
+               "Jupiter (growth, opportunities, meaning), the Sun (what you want to be seen for), Mars (drive) and "
+               "Mercury (way of working). Phrase it as potential, not as a concrete job recommendation.")},
+}
+
+
+def _fokus(domain: dict, lang: str, zeit_bekannt: bool) -> str:
+    sprache = "de" if norm_lang(lang) == "de" else "en"
+    if not zeit_bekannt and domain["key"] in FOKUS_OHNE_ZEIT:
+        return FOKUS_OHNE_ZEIT[domain["key"]][sprache]
+    return domain["focus"] if sprache == "de" else FOKUS_EN[domain["key"]]
+
+
+def _domain_system(domain: dict, lang: str = "de", zeit_bekannt: bool = True) -> str:
     if norm_lang(lang) != "de":
         return (
             f"{PERSONA_EN}\n\n"
-            f"Your task in this section: {titel(domain['key'], lang)}.\n{FOKUS_EN[domain['key']]}\n\n"
+            f"Your task in this section: {titel(domain['key'], lang)}.\n{_fokus(domain, lang, zeit_bekannt)}\n\n"
             "Write 3-5 dense, flowing paragraphs. No heading, no introduction like "
             '"In this section" -- go straight into the interpretation.'
         )
     return (
         f"{PERSONA}\n\n"
-        f"Deine Aufgabe in diesem Abschnitt: {domain['title']}.\n{domain['focus']}\n\n"
+        f"Deine Aufgabe in diesem Abschnitt: {domain['title']}.\n{_fokus(domain, lang, zeit_bekannt)}\n\n"
         "Schreibe 3-5 dichte, fliessende Absaetze. Keine Ueberschrift, keine Einleitung "
         'wie "In diesem Abschnitt" -- steige direkt in die Deutung ein.'
     )
@@ -292,6 +325,25 @@ def _closeness(orb: float, lang: str = "de") -> str:
     return ("very tight", "tight", "medium", "wide")[stufe]
 
 
+_OHNE_ZEIT = {
+    "de": ("\nGEBURTSZEIT UNBEKANNT: Aszendent, MC und Haeuser sind nicht bekannt. Erwaehne sie nirgends und deute sie "
+           "auch nicht vorsichtig an. Der genaue Grad des Mondes ist ebenfalls offen, deshalb fehlen seine Aspekte."),
+    "en": ("\nBIRTH TIME UNKNOWN: ascendant, MC and houses are not known. Never mention or hint at them. The exact degree "
+           "of the Moon is open as well, therefore its aspects are missing."),
+}
+
+
+def _gesichert(natal: dict) -> tuple[bool, list, list]:
+    """(Geburtszeit bekannt?, Punkte, Aspekte) -- ohne Geburtszeit nur, was am ganzen Geburtstag gilt."""
+    zeit = natal["meta"].get("time_known", True)
+    punkte = [p for p in natal["points"] if p["name"] not in {"Sun", "Moon", "Ascendant"}]
+    if zeit:
+        return True, punkte, natal["aspects"]
+    offen = _ANGLE_NAMES | {"Moon"}
+    return False, [p for p in punkte if p["name"] not in _ANGLE_NAMES], [
+        a for a in natal["aspects"] if a["p1"] not in offen and a["p2"] not in offen]
+
+
 def chart_to_text(natal: dict, max_aspects: int = 12, lang: str = "de") -> str:
     """Wandelt das Natal-JSON in eine kompakte, lesbare Beschreibung.
     Fuer en/hu/it: Beschriftung neutral englisch, alle Namen in der Zielsprache,
@@ -299,20 +351,23 @@ def chart_to_text(natal: dict, max_aspects: int = 12, lang: str = "de") -> str:
     if norm_lang(lang) != "de":
         return _chart_to_text_intl(natal, max_aspects, norm_lang(lang))
     b3 = natal["big_three"]
+    zeit, punkte, aspekte = _gesichert(natal)
     lines = ["KERNACHSE:"]
-    lines.append(f"- Sonne in {b3['sun']['sign_de']} {b3['sun']['degree']}deg "
-                 f"(Haus {b3['sun']['house']}) -- Wesenskern")
-    lines.append(f"- Mond in {b3['moon']['sign_de']} {b3['moon']['degree']}deg "
-                 f"(Haus {b3['moon']['house']}) -- Gefuehlswelt")
-    lines.append(f"- Aszendent in {b3['ascendant']['sign_de']} "
-                 f"{b3['ascendant']['degree']}deg -- Aussenwirkung")
+    if zeit:
+        lines.append(f"- Sonne in {b3['sun']['sign_de']} {b3['sun']['degree']}deg "
+                     f"(Haus {b3['sun']['house']}) -- Wesenskern")
+        lines.append(f"- Mond in {b3['moon']['sign_de']} {b3['moon']['degree']}deg "
+                     f"(Haus {b3['moon']['house']}) -- Gefuehlswelt")
+        lines.append(f"- Aszendent in {b3['ascendant']['sign_de']} "
+                     f"{b3['ascendant']['degree']}deg -- Aussenwirkung")
+    else:
+        lines.append(f"- Sonne in {b3['sun']['sign_de']} -- Wesenskern")
+        lines.append(f"- Mond in {_mond_ohne_zeit(natal, 'de')} -- Gefuehlswelt")
 
     lines.append("\nPLANETEN & PUNKTE:")
-    for p in natal["points"]:
-        if p["name"] in {"Sun", "Moon", "Ascendant"}:
-            continue
+    for p in punkte:
         rng = ", rueckläufig" if p.get("retrograde") else ""
-        haus = f", Haus {p['house']}" if p.get("house") else ""
+        haus = f", Haus {p['house']}" if zeit and p.get("house") else ""
         lines.append(f"- {p['name_de']} in {p['sign_de']} {p['degree']}deg{haus}{rng}")
 
     dist = natal["distributions"]
@@ -325,21 +380,36 @@ def chart_to_text(natal: dict, max_aspects: int = 12, lang: str = "de") -> str:
         lines.append(f"MONDPHASE: {natal['lunar_phase']['name']}")
 
     lines.append("\nWICHTIGSTE ASPEKTE (engste zuerst):")
-    for a in natal["aspects"][:max_aspects]:
+    for a in aspekte[:max_aspects]:
         lines.append(f"- {a['p1_de']} {a['type_de']} {a['p2_de']} "
                      f"({_closeness(a['orb'])}, Orb {a['orb']}deg)")
 
-    if not natal["meta"].get("time_known", True):
-        lines.append("\nHINWEIS: Geburtszeit unbekannt -- Aszendent und Haeuser sind "
-                     "ungenau und sollten nur vorsichtig gedeutet werden.")
+    if not zeit:
+        lines.append(_OHNE_ZEIT["de"])
 
     return "\n".join(lines)
 
 
+def _mond_ohne_zeit(natal: dict, lang: str) -> str:
+    """Mondzeichen ohne Geburtszeit; an Wechseltagen beide Zeichen."""
+    zwei = natal["meta"].get("moon_signs")
+    if not zwei:
+        return namen.zeichen(natal["big_three"]["moon"]["sign"], lang)
+    a, b = (namen.zeichen(x, lang) for x in zwei)
+    return (f"{a} oder {b} (der Mond wechselte an diesem Tag das Zeichen; sag das offen und lege dich nicht fest)"
+            if lang == "de" else
+            f"{a} or {b} (the Moon changed sign on this day; say so openly and do not commit to one)")
+
+
 def _chart_to_text_intl(natal: dict, max_aspects: int, lang: str) -> str:
     b3 = natal["big_three"]
+    zeit, punkte, aspekte = _gesichert(natal)
     z = lambda pt: namen.zeichen(pt.get("sign") or pt.get("sign_de"), lang)  # noqa: E731
     lines = ["CORE AXIS:",
+             f"- {namen.planet('Sun', lang)} in {z(b3['sun'])} -- core self",
+             f"- {namen.planet('Moon', lang)} in {_mond_ohne_zeit(natal, lang)} -- emotional world",
+             "\nPLANETS & POINTS:"] if not zeit else [
+             "CORE AXIS:",
              f"- {namen.planet('Sun', lang)} in {z(b3['sun'])} {b3['sun']['degree']}deg "
              f"(house {b3['sun']['house']}) -- core self",
              f"- {namen.planet('Moon', lang)} in {z(b3['moon'])} {b3['moon']['degree']}deg "
@@ -347,11 +417,9 @@ def _chart_to_text_intl(natal: dict, max_aspects: int, lang: str) -> str:
              f"- {namen.planet('Ascendant', lang)} in {z(b3['ascendant'])} "
              f"{b3['ascendant']['degree']}deg -- outer impression",
              "\nPLANETS & POINTS:"]
-    for p in natal["points"]:
-        if p["name"] in {"Sun", "Moon", "Ascendant"}:
-            continue
+    for p in punkte:
         rng = ", retrograde" if p.get("retrograde") else ""
-        haus = f", house {p['house']}" if p.get("house") else ""
+        haus = f", house {p['house']}" if zeit and p.get("house") else ""
         lines.append(f"- {namen.planet(p['name'], lang)} in {z(p)} {p['degree']}deg{haus}{rng}")
     dist = natal["distributions"]
     lines.append("\nELEMENTS: " + ", ".join(f"{namen.element(k, lang)} {v}" for k, v in dist["elements"].items()))
@@ -359,12 +427,11 @@ def _chart_to_text_intl(natal: dict, max_aspects: int, lang: str) -> str:
     if natal.get("lunar_phase"):
         lines.append(f"LUNAR PHASE: {natal['lunar_phase']['name']}")
     lines.append("\nKEY ASPECTS (tightest first):")
-    for a in natal["aspects"][:max_aspects]:
+    for a in aspekte[:max_aspects]:
         lines.append(f"- {namen.planet(a['p1'], lang)} {namen.aspekt(a['type'], lang)} {namen.planet(a['p2'], lang)} "
                      f"({_closeness(a['orb'], lang)}, orb {a['orb']}deg)")
-    if not natal["meta"].get("time_known", True):
-        lines.append("\nNOTE: birth time unknown -- ascendant and houses are uncertain and "
-                     "should only be interpreted cautiously.")
+    if not zeit:
+        lines.append(_OHNE_ZEIT["en"])
     return "\n".join(lines)
 
 
