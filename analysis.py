@@ -33,17 +33,17 @@ from agents import (
 )
 
 
-async def _run_domain_agents(chart_text: str, lang: str = "de") -> dict:
+async def _run_domain_agents(chart_text: str, lang: str = "de", zeit_bekannt: bool = True) -> dict:
     """Alle Domaenen-Agenten gleichzeitig -- spart Wartezeit."""
     tasks = [
-        _call_claude(with_lang(_domain_system(d, lang), lang), _domain_user(chart_text, lang), max_tokens=1200)
+        _call_claude(with_lang(_domain_system(d, lang, zeit_bekannt), lang), _domain_user(chart_text, lang), max_tokens=1200)
         for d in DOMAINS
     ]
     texts = await asyncio.gather(*tasks)
     return {d["key"]: {"title": titel(d["key"], lang), "text": t} for d, t in zip(DOMAINS, texts)}
 
 
-def _synthesis_system(lang: str = "de") -> str:
+def _synthesis_system(lang: str = "de", zeit_bekannt: bool = True) -> str:
     if norm_lang(lang) != "de":
         def k(key):
             return titel(key, lang)
@@ -52,8 +52,8 @@ def _synthesis_system(lang: str = "de") -> str:
             "Your task: you receive four finished interpretation sections (personality, love, career, growth) "
             "and the chart data. Weave them into ONE coherent, detailed in-depth reading.\n\n"
             "Structure:\n"
-            "- A warm, personal introduction (2-3 paragraphs) that paints the overall picture from Sun, Moon "
-            "and Ascendant and sparks curiosity.\n"
+            "- A warm, personal introduction (2-3 paragraphs) that paints the overall picture from "
+            + ("Sun, Moon and Ascendant" if zeit_bekannt else "Sun and Moon") + " and sparks curiosity.\n"
             f"- Then the four themes with markdown headings, exactly: ## {k('persoenlichkeit')}, "
             f"## {k('liebe')}, ## {k('karriere')}, ## {k('wachstum')}.\n"
             f"- A short, encouraging closing (## {k('roter_faden')}) that ties the main tensions and strengths "
@@ -69,8 +69,8 @@ def _synthesis_system(lang: str = "de") -> str:
         "Liebe, Karriere, Wachstum) und die Chart-Daten. Webe daraus EIN zusammenhaengendes, "
         "ausfuehrliches Tiefen-Reading.\n\n"
         "So baust du es auf:\n"
-        "- Eine warme, persoenliche Einleitung (2-3 Absaetze), die das Gesamtbild aus Sonne, "
-        "Mond und Aszendent zeichnet und neugierig macht.\n"
+        "- Eine warme, persoenliche Einleitung (2-3 Absaetze), die das Gesamtbild aus "
+        + ("Sonne, Mond und Aszendent" if zeit_bekannt else "Sonne und Mond") + " zeichnet und neugierig macht.\n"
         "- Danach die vier Themen mit Markdown-Ueberschriften (## Persoenlichkeit & Wesenskern, "
         "## Liebe & Beziehung, ## Karriere & Berufung, ## Wachstum & Lebensthema).\n"
         "- Ein kurzer, ermutigender Abschluss (## Dein roter Faden), der die wichtigsten "
@@ -114,10 +114,11 @@ async def generate_full_analysis(person: dict, lang: str = "de", fortschritt=Non
     try:
         chart_text = chart_to_text(natal, lang=lang)
         phase("bereiche")
-        sections = await _run_domain_agents(chart_text, lang)
+        zeit = natal["meta"].get("time_known", True)
+        sections = await _run_domain_agents(chart_text, lang, zeit)
         phase("verweben")
         reading = await _call_claude(
-            with_lang(_synthesis_system(lang), lang),
+            with_lang(_synthesis_system(lang, zeit), lang),
             _synthesis_user(chart_text, sections, lang),
             max_tokens=6000,
         )

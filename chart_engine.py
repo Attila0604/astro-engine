@@ -263,6 +263,7 @@ def compute_natal(person: dict) -> dict:
                 "zodiac_type": s.zodiac_type,
                 "time_known": np["time_known"],
                 "lat": np["lat"], "lng": np["lng"], "tz_str": np["tz_str"],
+                "moon_signs": None if np["time_known"] else _mond_wechsel(np),
             },
             "big_three": {
                 "sun": _point(s.sun),
@@ -294,6 +295,16 @@ def _natal_aspects(rel) -> list:
     return out
 
 
+# Ohne Geburtszeit wird mit 12:00 gerechnet -- Aszendent, MC und Haeuser waeren dann geraten.
+ACHSEN = {"Ascendant", "Medium_Coeli", "Descendant", "Imum_Coeli"}
+
+
+def _mond_wechsel(np: dict) -> Optional[list]:
+    """Ohne Geburtszeit: [Zeichen am Tagesbeginn, am Tagesende], wenn der Mond an dem Tag das Zeichen wechselt."""
+    a, b = (_build_subject({**np, "hour": h, "minute": m}).moon.sign for h, m in ((0, 1), (23, 59)))
+    return [a, b] if a != b else None
+
+
 def compute_transits(person: dict, at: Any = None) -> dict:
     """Aktuelle (oder zu `at`) Transite gegen das Geburtshoroskop."""
     try:
@@ -313,6 +324,10 @@ def compute_transits(person: dict, at: Any = None) -> dict:
 
         aspects = []
         for a in SynastryAspects(transit, natal).relevant_aspects:
+            if a.p1_name in ACHSEN:        # Achsen des Augenblicks (Geburtsort) sind kein Transit
+                continue
+            if not np["time_known"] and a.p2_name in ACHSEN:
+                continue
             aspects.append({
                 "transit": a.p1_name, "transit_de": PLANETS_DE.get(a.p1_name, a.p1_name),
                 "natal": a.p2_name, "natal_de": PLANETS_DE.get(a.p2_name, a.p2_name),
@@ -328,6 +343,7 @@ def compute_transits(person: dict, at: Any = None) -> dict:
             "meta": {
                 "at_utc": dt.astimezone(timezone.utc).isoformat(),
                 "natal_name": np["name"],
+                "time_known": np["time_known"],
             },
             "transit_positions": positions,
             "aspects_to_natal": aspects,
@@ -335,6 +351,20 @@ def compute_transits(person: dict, at: Any = None) -> dict:
         return _ok(data)
     except Exception as e:
         return _err(f"{type(e).__name__}: {e}")
+
+
+def _punkte_ohne_achsen(sd: dict, geraten) -> None:
+    """Punkte fuer geratene Aszendenten (Geburtszeit unbekannt) wieder abziehen."""
+    bleibt = []
+    for e in sd.get("score_breakdown") or []:
+        p1, _, p2 = str(e.get("details") or "").split(" ")[0].partition("-")
+        if geraten(p1, p2):
+            sd["score_value"] -= e.get("points") or 0
+        else:
+            bleibt.append(e)
+    if len(bleibt) != len(sd.get("score_breakdown") or []):
+        sd["score_breakdown"] = bleibt
+        sd["score_description"] = next(n for n, g in RelationshipScoreFactory.SCORE_MAPPING if sd["score_value"] < g)
 
 
 def compute_synastry(person_a: dict, person_b: dict) -> dict:
@@ -347,7 +377,11 @@ def compute_synastry(person_a: dict, person_b: dict) -> dict:
 
         aspects = []
         harm = chal = 0
+        geraten = lambda p1, p2: ((not na["time_known"] and p1 in ACHSEN)          # noqa: E731
+                                  or (not nb["time_known"] and p2 in ACHSEN))
         for x in SynastryAspects(a, b).relevant_aspects:
+            if geraten(x.p1_name, x.p2_name):
+                continue
             if x.aspect in HARMONIOUS:
                 harm += 1
             elif x.aspect in CHALLENGING:
@@ -363,6 +397,7 @@ def compute_synastry(person_a: dict, person_b: dict) -> dict:
         aspects.sort(key=lambda z: z["orb"])
 
         sd = RelationshipScoreFactory(a, b).get_relationship_score().model_dump()
+        _punkte_ohne_achsen(sd, geraten)
 
         data = {
             "meta": {"a": na["name"], "b": nb["name"]},

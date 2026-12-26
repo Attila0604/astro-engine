@@ -26,13 +26,16 @@ from datetime import date, datetime, timezone
 from typing import Callable, Optional
 
 import chart_engine as ce
+import himmelsereignisse
+import jahr
 import namen
-from agents import PERSONA, _call_claude, lektorat, norm_lang, with_lang
+import zeitraum
+from agents import ANALYSIS_MODEL, PERSONA, _call_claude, lektorat, norm_lang, sichern, with_lang
 from sky import sky_today
 from supabase_client import get_latest_sign_horoscope, get_sign_horoscope, save_sign_horoscope
 
 SIGN_KEYS = ["Ari", "Tau", "Gem", "Can", "Leo", "Vir", "Lib", "Sco", "Sag", "Cap", "Aqu", "Pis"]
-SIGN_HOROSCOPE_MODEL = os.environ.get("SIGN_HOROSCOPE_MODEL", os.environ.get("HOROSCOPE_MODEL", "claude-sonnet-4-6"))
+SIGN_HOROSCOPE_MODEL = os.environ.get("SIGN_HOROSCOPE_MODEL") or os.environ.get("HOROSCOPE_MODEL") or ANALYSIS_MODEL
 
 # Standardort fuer den Schnellstart (keine Ortseingabe, kein Geocoding)
 _DEFAULT_PLACE = {"lat": 48.2082, "lng": 16.3738, "tz_str": "Europe/Vienna"}
@@ -133,6 +136,25 @@ def _today_sky_text_intl(lang: str) -> str:
         phase = phasen[i] if isinstance(i, int) and 0 <= i < 8 else "Moon phase"
         lines.append(f"- {phase} ({m.get('illumination')} % illuminated)")
     return "\n".join(lines)
+
+
+# Damit die 12 Zeichen nicht denselben Tag bekommen: jedes Zeichen hat sein eigenes Lebensthema (Feld des Mondes vom
+# Sonnenzeichen aus gezaehlt) und eine eigene Art Tipp, die taeglich weiterwandert.
+_TIPP_ARTEN = ["a movement or a short walk", "a real conversation", "tidying one small thing", "a conscious rest",
+               "something beautiful for the senses", "a small brave step", "a meal or drink enjoyed slowly",
+               "saying no to one thing", "time outdoors", "something creative with the hands", "thanking someone",
+               "finishing one open task"]
+
+
+def _eigener_blick(sign: str, today: str) -> str:
+    """Lebensthema und Tipp-Art, die an diesem Tag nur dieses Zeichen hat."""
+    tag = date.fromisoformat(today)
+    i = SIGN_KEYS.index(sign)
+    mond = int(himmelsereignisse._lon(zeitraum._start(tag) + 0.5, himmelsereignisse.swe.MOON) // 30) % 12
+    feld = (mond - i) % 12 + 1
+    return (f"\nTODAY'S LIFE AREA for this sign (the Moon passes through it; build the text on it, never mention houses): "
+            f"{jahr.HAUS[feld]}.\nThe tip must be: {_TIPP_ARTEN[(tag.toordinal() + i) % 12]}. "
+            "Work and love follow from this area too; avoid stock phrases about precision, perseverance or writing things down.")
 
 
 def _system() -> str:
@@ -302,11 +324,11 @@ async def _erzeugen(sign: str, lang: str, today: str, key: str) -> Optional[dict
         async with _semaphore():
             if lang == "de":
                 himmel = await asyncio.to_thread(_today_sky_text)
-                user = (f"Sonnenzeichen: {ce.SIGNS_DE.get(sign, sign)}\n\nDer Himmel heute ({today}):\n{himmel}\n\n"
+                user = (f"Sonnenzeichen: {ce.SIGNS_DE.get(sign, sign)}\n\nDer Himmel heute ({today}):\n{himmel}\n{_eigener_blick(sign, today)}\n\n"
                         "Schreibe nun das Tageshoroskop als JSON.")
             else:
                 himmel = await asyncio.to_thread(_today_sky_text, lang)
-                user = (f"Sun sign: {namen.zeichen(sign, lang)}\n\nThe sky today ({today}):\n{himmel}\n\n"
+                user = (f"Sun sign: {namen.zeichen(sign, lang)}\n\nThe sky today ({today}):\n{himmel}\n{_eigener_blick(sign, today)}\n\n"
                         "Now write the daily horoscope as JSON.")
             # Ungarisch/Italienisch brauchen mehr Tokens -- abgeschnittenes JSON vermeiden
             max_tokens = 900 if lang == "de" else 1500
@@ -323,7 +345,7 @@ async def _erzeugen(sign: str, lang: str, today: str, key: str) -> Optional[dict
                     geprueft = parsed
             except Exception as e:  # Lektorat ist nur Feinschliff -- nie daran scheitern
                 print(f"[sign-horoscope] Lektorat-Fehler {key}: {type(e).__name__}: {e}", flush=True)
-                geprueft = {k: namen.ersetze_namen(v, lang) if isinstance(v, str) else v for k, v in parsed.items()}
+                geprueft = {k: sichern(v, lang) for k, v in parsed.items()}
     except Exception as e:
         print(f"[sign-horoscope] Erzeugung fehlgeschlagen {key}: {type(e).__name__}: {e}", flush=True)
         _fehler[key] = f"{type(e).__name__}: {str(e)[:200]}"

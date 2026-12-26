@@ -19,6 +19,7 @@ import time
 import re as _re
 
 import namen
+import ungarisch
 from agents import ANALYSIS_MODEL, _get_client, norm_lang, with_lang
 
 MODEL = os.environ.get("JAHR_MODEL") or ANALYSIS_MODEL
@@ -146,14 +147,6 @@ KORREKTUR_SCHEMA = {"type": "object", "properties": {"korrekturen": {"type": "ar
     "required": ["alt", "neu"], "additionalProperties": False}}}, "required": ["korrekturen"], "additionalProperties": False}
 
 
-_SATZANFANG = _re.compile(r"((?<!\d)[.!?…]\s+)([a-záéíóöőúüűàèìòù])")
-
-
-def satzanfang_gross(text: str) -> str:
-    """Nach dem Einsetzen von Korrekturen (z. B. "Jupiter" -> "a Jupiter") beginnt kein Satz klein."""
-    return _SATZANFANG.sub(lambda m: m.group(1) + m.group(2).upper(), text)
-
-
 def korrigieren(wert, korrekturen: list) -> tuple:
     """Wendet alt->neu auf alle Texte im JSON an. Gibt (neuer Wert, Anzahl) zurueck."""
     n = 0
@@ -166,7 +159,7 @@ def korrigieren(wert, korrekturen: list) -> tuple:
                 if isinstance(alt, str) and isinstance(neu, str) and len(alt.strip()) >= 3 and alt != neu and alt in x:
                     x = x.replace(alt, neu)
                     n += 1
-            return satzanfang_gross(x)
+            return ungarisch.satzanfang_gross(x)
         if isinstance(x, list):
             return [ersetze(y) for y in x]
         if isinstance(x, dict):
@@ -202,12 +195,9 @@ _FACHWORT = _re.compile(r"\b(kvadrát\w*|négyszög\w*|trigon\w*|szextil\w*|oppo
                         r"square\w*|trines?|sextiles?|opposition|conjunction\w*|transit\w*|"
                         r"quadrat\w*|sextil\w*|konjunktion|aspekt\w*|quadratur\w*|trigono|sestil\w*|"
                         r"opposizion\w*|congiunzion\w*)\b", _re.IGNORECASE)
-_HU_HINWEIS = ("\nHungarian specifics: month names are lowercase inside a sentence (\"március 5. körül\", "
-               "\"november 25. és 29. között\"); every sentence needs its verb; indefinite object = indefinite conjugation "
-               "(\"írj le egy tervet\", not \"írd le egy tervet\"); penumbral lunar eclipse = \"félárnyékos holdfogyatkozás\"; "
-               "retrograde = \"visszafelé halad\" consistently; zodiac signs with a suffix take the article: \"a Bakban\", "
-               "\"az Oroszlánban\", \"a Halakban\" (never \"Bakban\" alone); planets too: \"a Jupiter\", \"a Szaturnusz\". "
-               "Possessive endings must be correct (\"a Merkúrodat\", \"a Holdaddal\"). Correct forms: \"az Aszcendenseddel\" (never \"Aszcendensededdel\"), \"bájt\" (accusative of báj); planet names take \"a\" also in titles (\"A Szaturnusz és a napi munka\"); do not overuse \"pont/pontja\". No \"MC\": say \"a hivatásod\"; the Descendant is \"a Deszcendens\" (or better: \"a kapcsolataid pontja\").")
+# Allgemeine Ungarisch-Regeln stehen in ungarisch.REGELN (kommen ueber with_lang dazu)
+_HU_HINWEIS = ("\nFor this yearly text in Hungarian: penumbral lunar eclipse = \"félárnyékos holdfogyatkozás\"; use "
+               "\"visszafelé halad\" consistently; do not overuse \"pont/pontja\".")
 
 
 def fachwoerter(d) -> list[str]:
@@ -225,36 +215,6 @@ def pruefe(d: dict) -> list[str]:
     if not d.get("sternstunden"):
         fehler.append("keine Sternstunden")
     return fehler
-
-
-_HU_JEGYEK = ["Kosban", "Bikában", "Ikrekben", "Rákban", "Oroszlánban", "Szűzben", "Mérlegben", "Skorpióban", "Nyilasban",
-              "Bakban", "Vízöntőben", "Halakban"]
-_HU_ARTIKEL = _re.compile(r"(?<![\wáéíóöőúüű])(?<!\ba )(?<!\bA )(?<!\baz )(?<!\bAz )(" + "|".join(_HU_JEGYEK) + r")\b")
-_HU_FORMEN = {"Jupiteroddal": "Jupitereddel", "Aszcendensededdel": "Aszcendenseddel", "Aszcendensededet": "Aszcendensedet",
-              "báját": "bájt"}
-
-
-def hu_feinschliff(text: str) -> str:
-    """Feste ungarische Formen, die das Modell immer wieder verfehlt: Artikel vor dem Zeichen ("a Kosban"), Endungen."""
-    def artikel(m):
-        wort = m.group(1)
-        return ("az " if wort[0] in "AEIOUÁÉÍÓÖŐÚÜŰ" else "a ") + wort
-    text = _HU_ARTIKEL.sub(artikel, text)
-    for alt, neu in _HU_FORMEN.items():
-        text = text.replace(alt, neu)
-    text = satzanfang_gross(text)
-    return text[:1].upper() + text[1:] if text[:2] in ("a ", "az") and text[:3] in ("a K", "a B", "a R", "a S", "a N",
-                                                                                     "a V", "a H", "a M", "az ") else text
-
-
-def _hu_alles(wert):
-    if isinstance(wert, str):
-        return hu_feinschliff(wert)
-    if isinstance(wert, list):
-        return [_hu_alles(x) for x in wert]
-    if isinstance(wert, dict):
-        return {k: _hu_alles(v) for k, v in wert.items()}
-    return wert
 
 
 def _namen_sichern(wert, lang: str):
@@ -299,5 +259,5 @@ async def schreibe(fakten_text: str, lang: str, fortschritt=None) -> dict:
     except Exception as e:  # noqa: BLE001 -- dann bleibt der (schon gute) Entwurf
         print(f"[Jahr] Redaktion fehlgeschlagen: {type(e).__name__}: {e}", flush=True)
     if lang == "hu":
-        fertig = _hu_alles(fertig)
+        fertig = ungarisch.alles(fertig)
     return _namen_sichern(fertig, lang) if lang != "de" else fertig
