@@ -24,13 +24,17 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 import chart_engine as ce
-import namen
-from agents import CRISIS_LINES, PERSONA, _call_claude, _get_client, chart_to_text, norm_lang, with_lang
+import himmelsereignisse
+import horoscope
+import zeitraum
+from agents import (ANALYSIS_MODEL, CRISIS_LINES, PERSONA, _call_claude, _get_client, _modell_optionen, chart_to_text,
+                    norm_lang, sichern, with_lang)
+from synastry_reading import _aspects_to_text
 
-CHAT_MODEL = os.environ.get("CHAT_MODEL", "claude-sonnet-4-6")
+CHAT_MODEL = os.environ.get("CHAT_MODEL") or ANALYSIS_MODEL
 
 # ---------------------------------------------------------------------------
 # Werkzeuge, die der Agent aufrufen kann
@@ -40,12 +44,15 @@ TOOLS = [
         "name": "get_transits",
         "description": ("Berechnet die aktuellen (oder zu einem Datum) Transite gegen das "
                         "Geburtshoroskop des Nutzers. Nutze dies fuer Timing-Fragen, z.B. "
-                        "'ist heute/diese Woche ein guter Zeitpunkt fuer X'."),
+                        "'ist heute/diese Woche ein guter Zeitpunkt fuer X'. Fuer mehrere Tage (Woche, "
+                        "Monat, 'wann ...') 'days' angeben: dann kommen die genauen Tage."),
         "input_schema": {
             "type": "object",
             "properties": {
                 "date": {"type": "string",
-                         "description": "ISO-Datum YYYY-MM-DD oder 'today'. Standard: heute."}
+                         "description": "ISO-Datum YYYY-MM-DD oder 'today'. Standard: heute."},
+                "days": {"type": "integer",
+                         "description": "Anzahl Tage ab dem Datum, 1 bis 31. Standard: 1 (nur dieser Tag)."},
             },
         },
     },
@@ -85,38 +92,59 @@ def _resolve_named_person(name: str, user_person: dict, people: list):
     return None
 
 
-def _exec_tool(name: str, args: dict, user_person: dict, people: list) -> dict:
+def _transite_text(person: dict, at, tage: int, lang: str) -> dict:
+    """Himmelsdaten fuer einen Tag oder mehrere Tage als Text, Namen in der Sprache des Nutzers."""
+    natal = ce.compute_natal(person)
+    if not natal["ok"]:
+        return natal
+    natal = natal["data"]
+    if tage > 1:
+        start = date.fromisoformat(str(at)[:10]) if at else datetime.now(himmelsereignisse.ORT).date()
+        art = "weekly" if tage <= 10 else "monthly"
+        return {"ok": True, "data": zeitraum.als_text(natal, zeitraum.berechne(natal, start, tage, art), lang)}
+    r = ce.compute_transits(person, at)
+    if not r["ok"]:
+        return r
+    d = r["data"]
+    wahl = horoscope._select_transits(d["aspects_to_natal"], natal["meta"].get("time_known", True))
+    return {"ok": True, "data": f"Date: {d['meta']['at_utc'][:10]}\n" + horoscope._transits_to_text_intl(natal, d, wahl, lang)}
+
+
+def _exec_tool(name: str, args: dict, user_person: dict, people: list, lang: str = "de") -> dict:
     """Fuehrt einen Tool-Aufruf aus -> Result-dict (wird als JSON an Claude zurueck)."""
     args = args or {}
+    lang = norm_lang(lang)
     if name == "get_transits":
         at = args.get("date")
         if at in (None, "", "today", "heute"):
             at = None
-        r = ce.compute_transits(user_person, at)
-        if r["ok"]:
-            r["data"]["aspects_to_natal"] = r["data"]["aspects_to_natal"][:8]
-        return r
+        try:
+            tage = max(1, min(31, int(args.get("days") or 1)))
+            return _transite_text(user_person, at, tage, lang)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "Invalid date or number of days. Use YYYY-MM-DD and 1-31."}
 
     if name == "get_synastry":
         other = _resolve_named_person(args.get("person"), user_person, people)
         if not other:
             return {"ok": False,
-                    "error": f"Person {args.get('person')!r} ist nicht hinterlegt. "
-                             "Bitte den Nutzer nach ihren Geburtsdaten (Name, Datum, Zeit, Ort) fragen."}
+                    "error": f"{args.get('person')!r} is not saved in the app. "
+                             "Ask the user for the birth data (name, date, time, place)."}
         r = ce.compute_synastry(user_person, other)
         if r["ok"]:
-            r["data"]["aspects"] = r["data"]["aspects"][:10]
+            return {"ok": True, "data": _aspects_to_text(user_person.get("name") or "A", other.get("name") or "B",
+                                                         r["data"], lang)}
         return r
 
     if name == "get_person_chart":
         who = _resolve_named_person(args.get("person"), user_person, people)
         if not who:
             return {"ok": False,
-                    "error": f"Person {args.get('person')!r} ist nicht hinterlegt."}
+                    "error": f"{args.get('person')!r} is not saved in the app."}
         r = ce.compute_natal(who)
         if r["ok"]:
             return {"ok": True, "data": {"name": who.get("name"),
-                                         "chart_summary": chart_to_text(r["data"])}}
+                                         "chart_summary": chart_to_text(r["data"], lang=lang)}}
         return r
 
     return {"ok": False, "error": f"Unbekanntes Tool: {name}"}
@@ -151,14 +179,6 @@ def _system(user_person: dict, natal_text: str, people: list, memory: str | None
     return with_lang("\n".join(parts), lang)
 
 
-def _block_to_dict(b) -> dict:
-    if b.type == "text":
-        return {"type": "text", "text": b.text}
-    if b.type == "tool_use":
-        return {"type": "tool_use", "id": b.id, "name": b.name, "input": b.input}
-    return {"type": getattr(b, "type", "unknown")}
-
-
 async def chat_turn(person: dict, people: list, history: list, message: str,
                     memory: str | None = None, max_iters: int = 6, lang: str = "de") -> dict:
     """Eine Gespraechsrunde mit Tool-Nutzung. Gibt Antwort + bereinigte Historie zurueck."""
@@ -177,17 +197,17 @@ async def chat_turn(person: dict, people: list, history: list, message: str,
         tools_used = []
         for _ in range(max_iters):
             resp = await client.messages.create(
-                model=CHAT_MODEL, max_tokens=1500, system=system,
-                tools=TOOLS, messages=working,
+                model=CHAT_MODEL, system=system, tools=TOOLS, messages=working,
+                **_modell_optionen(CHAT_MODEL, 1500),
             )
-            working.append({"role": "assistant",
-                            "content": [_block_to_dict(b) for b in resp.content]})
+            # unveraendert zurueckgeben: Denk-Bloecke gehoeren zum Werkzeug-Aufruf
+            working.append({"role": "assistant", "content": resp.content})
 
             if resp.stop_reason == "tool_use":
                 results = []
                 for b in resp.content:
                     if b.type == "tool_use":
-                        out = _exec_tool(b.name, b.input, person, people)
+                        out = _exec_tool(b.name, b.input, person, people, lang)
                         tools_used.append({"name": b.name, "input": b.input})
                         results.append({"type": "tool_result", "tool_use_id": b.id,
                                         "content": json.dumps(out, ensure_ascii=False)})
@@ -195,7 +215,9 @@ async def chat_turn(person: dict, people: list, history: list, message: str,
                 continue
 
             reply = "".join(b.text for b in resp.content if b.type == "text").strip()
-            reply = namen.ersetze_namen(reply, lang)  # en/hu/it: keine deutschen Zeichennamen
+            if not reply:
+                return {"ok": False, "error": f"Keine Antwort von Claude ({resp.stop_reason})."}
+            reply = sichern(reply, lang)  # keine deutschen Zeichennamen, ungarische Formen
             clean = ([{"role": m["role"], "content": m["content"]} for m in history]
                      + [{"role": "user", "content": message},
                         {"role": "assistant", "content": reply}])

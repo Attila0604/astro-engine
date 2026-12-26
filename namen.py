@@ -38,7 +38,7 @@ PLANETS = {
            "Jupiter": "Jupiter", "Saturn": "Szaturnusz", "Uranus": "Uránusz", "Neptune": "Neptunusz",
            "Pluto": "Plútó", "Chiron": "Kiron", "True_North_Lunar_Node": "Északi Holdcsomó",
            "True_South_Lunar_Node": "Déli Holdcsomó", "Mean_Lilith": "Lilith", "Ascendant": "Aszcendens",
-           "Medium_Coeli": "MC (Medium Coeli)", "Descendant": "Descendens", "Imum_Coeli": "IC"},
+           "Medium_Coeli": "MC (Medium Coeli)", "Descendant": "Deszcendens", "Imum_Coeli": "IC"},
     "it": {"Sun": "Sole", "Moon": "Luna", "Mercury": "Mercurio", "Venus": "Venere", "Mars": "Marte",
            "Jupiter": "Giove", "Saturn": "Saturno", "Uranus": "Urano", "Neptune": "Nettuno", "Pluto": "Plutone",
            "Chiron": "Chirone", "True_North_Lunar_Node": "Nodo Nord", "True_South_Lunar_Node": "Nodo Sud",
@@ -69,7 +69,7 @@ ELEMENTS = {
 }
 QUALITIES = {
     "en": {"kardinal": "cardinal", "fix": "fixed", "veränderlich": "mutable"},
-    "hu": {"kardinal": "kardinális", "fix": "fix", "veränderlich": "változó"},
+    "hu": {"kardinal": "kardinális", "fix": "szilárd", "veränderlich": "változó"},
     "it": {"kardinal": "cardinale", "fix": "fisso", "veränderlich": "mobile"},
 }
 

@@ -30,11 +30,10 @@ import himmelsereignisse
 import jahr
 import namen
 import zeitraum
-from agents import PERSONA, _call_claude, _closeness, lektorat, norm_lang, with_lang
+from agents import ANALYSIS_MODEL, PERSONA, _call_claude, _closeness, lektorat, norm_lang, with_lang
 
-# Eigenes Modell -- guenstiger Default fuer das (spaeter taegliche, hochvolumige)
-# Horoskop. Per ENV auf z.B. claude-sonnet-4-6 hochschaltbar fuer mehr Waerme.
-HOROSCOPE_MODEL = os.environ.get("HOROSCOPE_MODEL", "claude-sonnet-4-6")
+# Gleiches Modell wie die Analyse (natuerlicheres Ungarisch); per ENV ueberschreibbar.
+HOROSCOPE_MODEL = os.environ.get("HOROSCOPE_MODEL") or ANALYSIS_MODEL
 
 PERIODS = {
     "daily": {
@@ -141,7 +140,9 @@ def _system(period: str) -> str:
         f"{lesart}"
         f"{cfg['arc']} "
         "Bei wenigen oder keinen Transiten ist ein ruhiger, sammelnder Zeitraum voellig in Ordnung "
-        "-- erfinde keine Dramatik.\n\n"
+        "-- erfinde keine Dramatik. Jedes Feld bringt einen eigenen Gedanken: nichts aus 'text' in 'liebe', 'beruf', "
+        "'tipp' oder 'ritual' wiederholen. Tipp und Ritual sind verschiedene, konkrete Handlungen aus dem Alltag und "
+        "nicht 'schreib etwas auf'.\n\n"
         "Antworte AUSSCHLIESSLICH mit einem JSON-Objekt, ohne Markdown, ohne Vorrede, "
         "in genau diesem Format:\n"
         "{\n"

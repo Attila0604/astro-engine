@@ -17,6 +17,7 @@ from typing import Optional
 from anthropic import AsyncAnthropic
 
 import namen
+import ungarisch
 
 # Modell fuer die (einmalige) Tiefen-Analyse. Per ENV ueberschreibbar.
 # Claude Sonnet 5.5 schreibt deutlich natuerlicheres Ungarisch/Italienisch als 4.6.
@@ -144,7 +145,7 @@ def with_lang(system: str, lang) -> str:
     if lang == "de":
         return system + LANG_DIRECTIVES["de"]
     return (system + LANG_DIRECTIVES[lang] + NATIV_REGEL.format(name=SPRACHNAMEN[lang])
-            + namen.glossar(lang))
+            + namen.glossar(lang) + (ungarisch.REGELN if lang == "hu" else ""))
 
 
 # ---------------------------------------------------------------------------
@@ -448,7 +449,7 @@ def _lektorat_system(lang: str) -> str:
         "(e.g. \"Jungfrau\" instead of the proper sign name), grammar or suffix errors, and phrases a native "
         "speaker would find clumsy, unnatural or nonsensical (e.g. literal translations, odd repetitions like "
         "\"viszony viszonos\"). Do not change content, tone, headings or style that is already fine."
-        + namen.glossar(lang) +
+        + namen.glossar(lang) + (ungarisch.REGELN if lang == "hu" else "") +
         "\n\nAnswer ONLY with JSON, no preface: {\"korrekturen\": [{\"alt\": \"<exact passage copied from the "
         "text, 2-15 words>\", \"neu\": \"<corrected passage>\"}]}. At most 25 corrections; an empty list if "
         "the text is fine. \"alt\" must match the text exactly, character for character."
@@ -485,7 +486,14 @@ async def lektorat(texte: dict, lang, immer: bool = True) -> dict:
             raw = await _call_claude(_lektorat_system(lang), gesamt + hinweis, max_tokens=2500, model=LEKTORAT_MODEL)
             obj = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
             texte, _ = _korrekturen_anwenden(texte, obj.get("korrekturen") or [])
-        except Exception:
-            pass
-    # letzte Sicherung fuer Zeichen-/Planetennamen
-    return {k: namen.ersetze_namen(v, lang) if isinstance(v, str) else v for k, v in texte.items()}
+        except Exception as e:  # noqa: BLE001 -- Feinschliff darf nie den Text kosten
+            print(f"[Lektorat] fehlgeschlagen ({lang}): {type(e).__name__}: {e}", flush=True)
+    return {k: sichern(v, lang) for k, v in texte.items()}
+
+
+def sichern(text, lang):
+    """Letzte Sicherung ohne KI: deutsche Namen ersetzen, ungarische Formen richten."""
+    if not isinstance(text, str):
+        return text
+    text = namen.ersetze_namen(text, lang)
+    return ungarisch.feinschliff(text) if norm_lang(lang) == "hu" else text
