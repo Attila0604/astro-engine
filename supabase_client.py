@@ -188,6 +188,25 @@ def get_person(owner_id: str, person_id: str) -> dict:
         return _err(f"{type(e).__name__}: {e}")
 
 
+def delete_person(owner_id: str, person_id: str) -> dict:
+    """Loescht EINE weitere Person (nie das eigene Profil) samt Vergleichen, Horoskopen und Analysen."""
+    person = get_person(owner_id, person_id)
+    if not person["ok"]:
+        return person
+    row = person["data"]
+    if row.get("is_self") or str(row.get("relation") or "").lower() == "self":
+        return _err("Das eigene Profil kann hier nicht geloescht werden.")
+    try:
+        sb = get_supabase()
+        for table, spalte in (("synastries", "person_a_id"), ("synastries", "person_b_id"), ("horoscopes", "person_id"),
+                              ("analyses", "person_id"), ("invites", "person_id")):
+            sb.table(table).delete().eq("owner_id", owner_id).eq(spalte, person_id).execute()
+        sb.table("people").delete().eq("owner_id", owner_id).eq("id", person_id).execute()
+        return _ok({"person_id": person_id})
+    except Exception as e:
+        return _err(f"{type(e).__name__}: {e}")
+
+
 def get_latest_analysis(owner_id: str, person_id: str, lang: str = "de") -> dict:
     """Liest die neueste gespeicherte Analyse (in dieser Sprache), damit Claude-Kosten nicht doppelt entstehen."""
     try:
