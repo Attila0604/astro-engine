@@ -51,6 +51,7 @@ from supabase_client import (
     get_profile_memory,
     update_profile_memory,
     delete_account,
+    delete_person,
 )
 
 app = FastAPI(title="Soraya Astro Engine", version="2.12")
@@ -440,6 +441,7 @@ def health():
             "/auth/me",
             "/mobile/people/create",
             "/mobile/people/list",
+            "/mobile/people/delete",
             "/mobile/analysis/save",
             "/mobile/analysis/start",
             "/mobile/analysis/status",
@@ -552,6 +554,16 @@ def mobile_people_list(user: dict = Depends(get_current_supabase_user)):
 
     people = [_safe_person_row(r) for r in rows["data"]]
     return {"ok": True, "data": {"people": people}}
+
+
+class MobilePersonIn(BaseModel):
+    person_id: str
+
+
+@app.post("/mobile/people/delete")
+def mobile_people_delete(payload: MobilePersonIn, user: dict = Depends(get_current_supabase_user)):
+    """Weitere Person loeschen; owner_id kommt nur aus dem Token, das eigene Profil ist geschuetzt."""
+    return delete_person(user["id"], payload.person_id)
 
 
 class MobileAnalysisStartIn(BaseModel):
