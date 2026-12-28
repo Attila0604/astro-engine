@@ -31,7 +31,8 @@ import himmelsereignisse
 import horoscope
 import zeitraum
 from agents import (ANALYSIS_MODEL, CRISIS_LINES, PERSONA, _call_claude, _get_client, _modell_optionen, chart_to_text,
-                    norm_lang, sichern, with_lang)
+                    lektorat, norm_lang, sichern, with_lang)
+import namen
 from synastry_reading import _aspects_to_text
 
 CHAT_MODEL = os.environ.get("CHAT_MODEL") or ANALYSIS_MODEL
@@ -217,6 +218,9 @@ async def chat_turn(person: dict, people: list, history: list, message: str,
             reply = "".join(b.text for b in resp.content if b.type == "text").strip()
             if not reply:
                 return {"ok": False, "error": f"Keine Antwort von Claude ({resp.stop_reason})."}
+            # Deutsche Woerter in en/hu/it-Antworten: kurzer Lektorat-Durchgang (nur dann, kostet sonst nichts)
+            if norm_lang(lang) != "de" and namen.deutsche_reste(reply, lang):
+                reply = (await lektorat({"reply": reply}, lang, immer=False))["reply"]
             reply = sichern(reply, lang)  # keine deutschen Zeichennamen, ungarische Formen
             clean = ([{"role": m["role"], "content": m["content"]} for m in history]
                      + [{"role": "user", "content": message},
