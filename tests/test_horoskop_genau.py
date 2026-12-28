@@ -154,3 +154,34 @@ def test_chat_werkzeuge_alle_sprachen():
                 assert not [x for x in ("Jungfrau", "Sonne", "Aszendent", "Löwe") if x in json.dumps(r, ensure_ascii=False)]
     assert chat._exec_tool("get_transits", {"date": "morgen", "days": 7}, anna, [], "hu")["ok"] is False
     assert chat._exec_tool("get_synastry", {"person": "Zoe"}, anna, [], "hu")["ok"] is False
+
+
+def test_chat_deutsche_reste_werden_korrigiert(monkeypatch):
+    antworten = [NS(content=[NS(type="text", text="Ma a Hold segít, und figyelj a szívedre.")], stop_reason="end_turn")]
+
+    async def create(**kw):
+        return antworten[0]
+    lektorat_aufrufe = []
+
+    async def claude(system, text, **kw):
+        lektorat_aufrufe.append(text)
+        return '{"korrekturen": [{"alt": "segít, und figyelj", "neu": "segít, és figyelj"}]}'
+    monkeypatch.setattr(chat, "_get_client", lambda: NS(messages=NS(create=create)))
+    import agents
+    monkeypatch.setattr(agents, "_call_claude", claude)
+    r = asyncio.run(chat.chat_turn(OHNE, [], [], "Mi vár ma rám?", lang="hu"))
+    assert r["ok"] and "und" not in r["data"]["reply"].split() and "és figyelj" in r["data"]["reply"]
+    assert len(lektorat_aufrufe) == 1
+
+
+def test_chat_ohne_reste_kein_lektorat(monkeypatch):
+    async def create(**kw):
+        return NS(content=[NS(type="text", text="Ma a Hold segít, figyelj a szívedre.")], stop_reason="end_turn")
+
+    async def claude(*a, **kw):
+        raise AssertionError("kein Lektorat noetig")
+    monkeypatch.setattr(chat, "_get_client", lambda: NS(messages=NS(create=create)))
+    import agents
+    monkeypatch.setattr(agents, "_call_claude", claude)
+    r = asyncio.run(chat.chat_turn(OHNE, [], [], "Mi vár ma rám?", lang="hu"))
+    assert r["ok"]
