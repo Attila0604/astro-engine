@@ -113,6 +113,23 @@ ICON = {
     "mond": '<svg class="ic" viewBox="0 0 24 24"><path d="M15 3a9 9 0 1 0 6 15A7.5 7.5 0 0 1 15 3z" fill="#e3c27e"/></svg>',
 }
 APP_LINK = "https://www.sorayaluxuryastroguide.com/?q=pdf"
+MUENZE_NR = {1: "eins", 2: "zwei", 3: "drei"}
+
+
+def _bild(pfad: str, klasse: str) -> str:
+    """Blender-Bild aus druck/ (Gold-Muenzen, 3D-Medaillons); fehlt die Datei, leer."""
+    voll = os.path.join(ORDNER, pfad)
+    return f'<img class="{klasse}" src="file://{voll}" alt="">' if os.path.exists(voll) else ""
+
+
+def _muenze(name, klasse: str = "mz") -> str:
+    return _bild(f"muenzen/{name}.png", klasse) if name else ""
+
+
+def _medaillon(zeichen) -> str:
+    """3D-Medaillon des Sternzeichens (wie in der App), sonst das Gold-Symbol."""
+    return (_bild(f"zeichen/{str(zeichen).lower()}.png", "med") if zeichen else "") or \
+        f'<span class="gl">{GLYPHE.get(zeichen, "")}\ufe0e</span>'
 
 
 def qr_svg(link: str = APP_LINK) -> str:
@@ -172,7 +189,10 @@ p{{margin:0 0 2.6mm}}
 .titel{{page:titel;height:297mm;padding:30mm 20mm 0;text-align:center;position:relative;
   background:radial-gradient(circle at 50% 22%,#3a2170 0%,#1d1040 40%,#0b0619 85%)}}
 .titel .rand{{position:absolute;top:9mm;bottom:9mm;left:9mm;right:9mm;border:.6pt solid rgba(227,194,126,.35);border-radius:3pt}}
-.titel img{{width:42mm}}
+.titel img.portal{{width:46mm}}
+.drei img.med{{display:block;width:17mm;height:17mm;margin:0 auto 1.6mm}}
+img.tn-m{{display:block;width:12mm;height:12mm;margin:-1mm 0 1mm -1mm}}
+img.mz{{width:8.5mm;height:8.5mm;vertical-align:middle;margin:-1.5mm 2mm -1mm -1mm}}
 .marke{{font-family:Cinzel;letter-spacing:.5em;color:#e3c27e;font-size:13pt;margin:3mm 0 13mm;padding-left:.5em}}
 .ueber{{font-family:Cinzel;letter-spacing:.3em;font-size:8.6pt;color:#b6aacb;text-transform:uppercase;margin:0}}
 .jahr{{font-family:Corm;font-size:108pt;line-height:1.05;color:#e8c98a;margin:3mm 0 5mm}}
@@ -216,7 +236,7 @@ table.tab{{width:100%;border-collapse:collapse}}
 .nap{{font-size:8.8pt;color:#d2c8e2;margin-top:2.4mm}}
 .nap b{{color:#e3c27e;font-weight:500}}
 .schluss{{text-align:center;padding-top:22mm;break-before:page}}
-.schluss img{{width:24mm;margin-bottom:7mm}}
+.schluss img.portal{{width:30mm;margin-bottom:6mm}}
 .app{{width:125mm;margin:6mm auto 10mm;text-align:center}}
 .app .link{{font-size:9pt;color:#e3c27e;margin-top:3mm}}
 .hinweis{{width:130mm;margin:16mm auto 0;font-size:8.2pt;color:#c4b9d6}}
@@ -231,7 +251,7 @@ def _titel(lang: str, oben: str, gross: str, motto: str, kopf: dict) -> str:
     for key, label in (("sonne", t["sonne"]), ("mond", t["mond"]), ("aszendent", t["aszendent"])):
         z = kopf.get(key)
         if z:
-            drei.append(f'<div><span class="gl">{GLYPHE.get(z, "")}︎</span><b>{e(label)}</b>'
+            drei.append(f'<div>{_medaillon(z)}<b>{e(label)}</b>'
                         f'<span class="z">{e(namen.zeichen(z, lang))}</span></div>')
     geb = [datum_text(kopf.get("geburtsdatum"), lang)]
     if kopf.get("geburtszeit"):
@@ -240,7 +260,7 @@ def _titel(lang: str, oben: str, gross: str, motto: str, kopf: dict) -> str:
         geb.append(kopf["geburtsort"].split(",")[0])
     name = kopf.get("name") or ""
     return f'''<section class="titel"><div class="rand"></div>
- <img src="file://{ORDNER}/logo.png"><p class="marke">SORAYA</p>
+ <img class="portal" src="file://{ORDNER}/portal.png"><p class="marke">SORAYA</p>
  <p class="ueber">{e(oben)}</p><p class="jahr">{e(gross)}</p><p class="motto">{e(motto)}</p>
  {f'<p class="name">{e(t["fuer"].format(name=name))}</p>' if name else ''}
  <p class="geb">{e(t["geboren"])}: {e(" · ".join(geb))}</p>
@@ -279,7 +299,7 @@ def jahr_html(daten: dict) -> str:
     t, d, jahr, kopf = T[lang], daten["inhalt"], daten["jahr"], daten.get("kopf") or {}
     teile = ['<div class="verlauf"></div><div class="rahmen"></div>',
              _titel(lang, t["jahr_titel"], str(jahr), d.get("titel") or "", kopf)]
-    themen = "".join(f'<div><span class="tn">{i}</span><h4>{e(x.get("titel", ""))}</h4><p>{e(x.get("text", ""))}</p></div>'
+    themen = "".join(f'<div>{_muenze(MUENZE_NR.get(i), "tn-m") or f"<span class=tn>{i}</span>"}<h4>{e(x.get("titel", ""))}</h4><p>{e(x.get("text", ""))}</p></div>'
                      for i, x in enumerate(d.get("themen") or [], 1))
     stern = "".join(f'<div class="zeile"><b>{e(x.get("wann", ""))}</b>{e(x.get("text", ""))}</div>' for x in d.get("sternstunden") or [])
     langsam = "".join(f'<div class="zeile"><b>{e(x.get("wann", ""))}</b>{e(x.get("text", ""))}</div>' for x in d.get("langsam") or [])
@@ -290,9 +310,9 @@ def jahr_html(daten: dict) -> str:
  {_planeten_karten(kopf, lang)}{absaetze}</section>''')
     teile.append(f'''<section class="{"neu" if por.get("text") else ""}"><p class="kicker">{e(t["kurz"])}</p><h2>{e(d.get("titel") or "")}</h2>
  <p class="lead">{e(d.get("einleitung") or "")}</p><div class="themen">{themen}</div>
- <div class="kasten gold"><h4>{ICON["stern"]}{e(t["sternstunden"])}</h4>{stern}</div>
+ <div class="kasten gold"><h4>{_muenze("jupiter") or ICON["stern"]}{e(t["sternstunden"])}</h4>{stern}</div>
 </section>''')
-    lang_kasten = (f'<div class="kasten"><h4>{ICON["mond"]}{e(t["langsam"])}</h4>{langsam}'
+    lang_kasten = (f'<div class="kasten"><h4>{_muenze("saturn") or ICON["mond"]}{e(t["langsam"])}</h4>{langsam}'
                    + (f'<p class="klein">{e(d.get("langsam_hinweis"))}</p>' if d.get("langsam_hinweis") else "") + "</div>")
     monate = d.get("monate") or []
     zeilen = "".join(f'<tr><td class="mn">{e(t["monate"][i])}</td><td class="mk">{e(m.get("wort", ""))}</td>'
@@ -312,7 +332,7 @@ def jahr_html(daten: dict) -> str:
  <div class="sor"><span class="lab">{ICON["raute"]}{e(t["arbeit"])}</span><p>{e(m.get("arbeit", ""))}</p></div>
  <div class="sor tipp"><span class="lab">{ICON["stern"]}{e(t["tipp"])}</span><p>{e(m.get("tipp", ""))}</p></div>
  <p class="nap">{e(t["tag"])}: <b>{e(m.get("tag", ""))}</b></p></section>''')
-    teile.append(f'''<section class="schluss"><img src="file://{ORDNER}/logo.png"><p class="kicker">{e(t["weg"])}</p>
+    teile.append(f'''<section class="schluss"><img class="portal" src="file://{ORDNER}/portal.png"><p class="kicker">{e(t["weg"])}</p>
  <h2>{e(d.get("schluss_titel") or "")}</h2><p class="lead">{e(d.get("schluss") or "")}</p>
  {_app_kasten(t)}
  <p class="hinweis">{e(t["hinweis"].format(jahr=jahr))}</p></section>''')
